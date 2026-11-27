@@ -84,6 +84,10 @@ label.check input{width:20px;height:20px;accent-color:var(--accent)}
 .tfl{font:600 13px var(--body);color:var(--muted)}
 button.tog{min-height:40px;padding:9px 14px;font-size:14px}
 button.tog[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.chordNow{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.chordNow b{font-family:var(--display);font-weight:700;font-size:clamp(30px,8vw,44px);line-height:1}
+.chordNow span{font:600 13px var(--mono);color:var(--muted)}
+.chordNow .nx{font:600 15px var(--body);color:var(--muted)}
 .aligned{margin:2px 0 0 30px;font:600 12px var(--mono);color:var(--brass)}
 </style>
 </head>
@@ -93,8 +97,8 @@ button.tog[aria-pressed="true"]{background:var(--accent);border-color:var(--acce
   <a href="./" style="display:inline-block;margin:0 0 10px;font:600 14px system-ui,-apple-system,sans-serif;color:#23675B;text-decoration:none">&lsaquo; Odd Meters</a>
 
   <header>
-    <h1>Over the Bar Line <span class="ver">v8</span></h1>
-    <p class="sub">A steady 4/4 metronome with a grouping pattern played against it as digital boops, over an optional simple drum loop. Groups of notes with a space after each keep sliding across the bar line until they line up again.</p>
+    <h1>Over the Bar Line <span class="ver">v9</span></h1>
+    <p class="sub">A steady 4/4 metronome with a grouping pattern played against it as digital boops, over an optional simple drum loop, or a jazz-standard backing track. Groups of notes with a space after each keep sliding across the bar line until they line up again.</p>
   </header>
   <section class="card">
     <div class="pat" id="patName">3 + space<small id="patInfo"></small></div>
@@ -107,6 +111,15 @@ button.tog[aria-pressed="true"]{background:var(--accent);border-color:var(--acce
       <button type="button" class="tog" id="tInv" aria-pressed="false">Inversion</button>
       <button type="button" class="tog" id="tMove" aria-pressed="false">Raise / lower</button>
     </div>
+  </section>
+  <section class="card" id="backCard">
+    <div class="grid">
+      <div class="f"><label for="tuneSel">Backing track · one chord per bar</label><select id="tuneSel"><option value="off">Off</option><option value="random">Random: a new tune each chorus</option><option value="allofme">All of Me (32 bars)</option><option value="autumn">Autumn Leaves (32 bars)</option><option value="bluebossa">Blue Bossa (16 bars)</option><option value="wineroses">Days of Wine and Roses (32 bars)</option><option value="fblues">Jazz Blues in F (12 bars)</option><option value="bbblues">Blues in B♭ (12 bars)</option><option value="justfriends">Just Friends (32 bars)</option><option value="ladybird">Lady Bird (16 bars)</option><option value="maiden">Maiden Voyage (32 bars)</option><option value="minblues">Minor Blues in C (12 bars)</option><option value="solar">Solar (12 bars)</option><option value="sowhat">So What (32 bars)</option><option value="summertime">Summertime (16 bars)</option><option value="sgb">Sweet Georgia Brown (32 bars)</option><option value="atrain">Take the A Train (32 bars)</option><option value="anotheryou">There Will Never Be Another You (32 bars)</option><option value="tuneup">Tune Up (16 bars)</option><option value="watermelon">Watermelon Man (16 bars)</option><option value="cantaloupe">Cantaloupe Island (16 bars)</option><option value="flyme">Fly Me to the Moon (32 bars)</option></select></div>
+      <div class="f backOnly"><label for="vBack">Backing (piano + bass)</label><input id="vBack" type="range" min="0" max="1" step="0.05" value="0.6"></div>
+    </div>
+    <div class="chordNow backOnly" id="chordNow"><b id="chordName">–</b><span id="formPos"></span><span class="nx" id="chordNext"></span></div>
+    <p class="hint backOnly" id="backHint"></p>
+    <label class="check backOnly"><input id="followKey" type="checkbox" checked> Pattern notes follow the tune’s key</label>
   </section>
   <section class="card">
     <div class="grid">
@@ -208,7 +221,7 @@ function randPattern(){ const cmp=$("mode").value==="compound"; let tries=0;
 function label(){ const cmp=$("mode").value==="compound"; const sp=n=>n===1?"space":n+" spaces";
   $("patName").firstChild.textContent=$("a").value+" + "+sp(+$("as").value)+(cmp?", "+$("b").value+" + "+sp(+$("bs").value):"");
   const L=pattern().length, cb=cycleBars(); $("patInfo").textContent="repeats every "+L+" · lines up again after "+cb+" bar"+(cb>1?"s":"");
-  document.querySelectorAll(".cmp").forEach(x=>x.hidden=!cmp); drawBars(); }
+  document.querySelectorAll(".cmp").forEach(x=>x.hidden=!cmp); drawBars(); if(typeof backInfo==="function") backInfo(); }
 let shownOff=0;
 function drawBars(){ const sub=+$("sub").value, per=4*sub, p=pattern(), cb=Math.min(cycleBars(),64), box=$("bars"); box.textContent="";
   for(let b=0;b<cb;b++){ const row=document.createElement("div"); row.className="barRow"; const lab=document.createElement("span"); lab.textContent=b+1; row.appendChild(lab);
@@ -220,7 +233,7 @@ function drawBars(){ const sub=+$("sub").value, per=4*sub, p=pattern(), cb=Math.
 // ---------- boop pitches ----------
 const SCALES={pent:[0,2,4,7,9],maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],chr:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const BASE=72; // C5
-function degMidi(d){ const sc=SCALES[$("scale").value], n=sc.length, o=Math.floor(d/n); return BASE+12*o+sc[((d%n)+n)%n]; }
+function degMidi(d){ const sc=SCALES[$("scale").value], n=sc.length, o=Math.floor(d/n); return BASE+keyShift()+12*o+sc[((d%n)+n)%n]; }
 let tune=[];
 function noteMap(){ const p=pattern(), m=[]; let k=0, gi=-1, ig=0; for(const v of p){ if(v===2){ gi++; ig=0; } if(v){ m.push({k,gi,ig}); k++; ig++; } else m.push(null); } return m; }
 function newTune(){ const n=noteMap().filter(Boolean).length, span=SCALES[$("scale").value].length; tune=[]; let d=0;
@@ -243,7 +256,7 @@ function pitchFor(j,rep){ // j = position in pattern, rep = how many times the p
   const k=(form===1||form===3)?n-1-nm.k:nm.k; let d=base[k];
   if(form>=2) d=2*base[0]-d;
   const off=on("tMove")?seqOffset(u,base):0;
-  let m=(mode==="single"?78:degMidi(d))+off;
+  let m=(mode==="single"?78+keyShift():degMidi(d))+off;
   if(mode!=="single" && m===lastM){ const up=degMidi(d+1)+off, dn=degMidi(d-1)+off; m=(up<=+$("hi").value+12)?up:dn; }
   lastM=m; return toHz(m); }
 let lastM=null;
@@ -268,6 +281,68 @@ function statusTag(rr){ const u=unitOf(rr), parts=[];
   if(on("tMove")){ const o=seqOffset(u,baseDegs()); parts.push(o===0?"home":(o>0?"+":"")+o+" st"); }
   return parts.join(", "); }
 const FORMS=["tune","retrograde","inversion","retro-inversion"];
+// ---------- backing track: jazz standards, one chord per bar ----------
+// key = tonic of the (relative) major, used to move the pattern notes into the tune's key
+const TUNES={
+  autumn:{name:"Autumn Leaves",key:10,ch:"Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Am7b5 D7 Gm6 Gm6 Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Am7b5 D7 Gm6 Gm6"},
+  allofme:{name:"All of Me",key:0,ch:"Cmaj7 Cmaj7 E7 E7 A7 A7 Dm7 Dm7 E7 E7 Am7 Am7 D7 D7 Dm7 G7 Cmaj7 Cmaj7 E7 E7 A7 A7 Dm7 Dm7 Fmaj7 Fm6 Em7 A7 Dm7 G7 C6 G7"},
+  flyme:{name:"Fly Me to the Moon",key:0,ch:"Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 A7 Dm7 G7 Cmaj7 Am7 Dm7 G7 Cmaj7 E7 Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 A7 Dm7 G7 Em7 A7 Dm7 G7 Cmaj7 E7"},
+  atrain:{name:"Take the A Train",key:0,ch:"Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7 Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7 Fmaj7 Fmaj7 Fmaj7 Fmaj7 D7 D7 Dm7 G7 Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7"},
+  bluebossa:{name:"Blue Bossa",key:3,ch:"Cm7 Cm7 Fm7 Fm7 Dm7b5 G7 Cm7 Cm7 Ebm7 Ab7 Dbmaj7 Dbmaj7 Dm7b5 G7 Cm7 G7"},
+  summertime:{name:"Summertime",key:5,ch:"Dm6 A7 Dm6 Dm6 Gm7 Gm7 A7 A7 Dm6 A7 Dm6 Dm6 Fmaj7 A7 Dm6 A7"},
+  solar:{name:"Solar",key:3,ch:"CmMaj7 CmMaj7 Gm7 C7 Fmaj7 Fmaj7 Fm7 Bb7 Ebmaj7 Ab7 Dbmaj7 G7"},
+  fblues:{name:"Jazz Blues in F",key:5,ch:"F7 Bb7 F7 F7 Bb7 Bb7 F7 D7 Gm7 C7 F7 C7"},
+  anotheryou:{name:"There Will Never Be Another You",key:3,ch:"Ebmaj7 Ebmaj7 Dm7b5 G7 Cm7 Cm7 Bbm7 Eb7 Abmaj7 Db7 Ebmaj7 Cm7 F7 F7 Fm7 Bb7 Ebmaj7 Ebmaj7 Dm7b5 G7 Cm7 Cm7 Bbm7 Eb7 Abmaj7 Db7 Ebmaj7 C7 Fm7 Bb7 Ebmaj7 Bb7"},
+  justfriends:{name:"Just Friends",key:7,ch:"Cmaj7 Cmaj7 Cm7 F7 Gmaj7 Gmaj7 Bbm7 Eb7 Am7 D7 Bm7 E7 A7 A7 Am7 D7 Cmaj7 Cmaj7 Cm7 F7 Gmaj7 Gmaj7 Bbm7 Eb7 Am7 D7 Bm7 E7 Am7 D7 Gmaj7 D7"},
+  wineroses:{name:"Days of Wine and Roses",key:5,ch:"Fmaj7 Eb7 Am7 D7 Gm7 Gm7 Bbm7 Eb7 Am7 D7 Gm7 C7 Am7 D7 Gm7 C7 Fmaj7 Eb7 Am7 D7 Gm7 Gm7 Bbm7 Eb7 Fmaj7 Bbm7 Am7 D7 Gm7 C7 Fmaj7 C7"},
+  sgb:{name:"Sweet Georgia Brown",key:5,ch:"D7 D7 G7 G7 C7 C7 F6 F6 D7 D7 G7 G7 Dm7 A7 Dm7 A7 D7 D7 G7 G7 C7 C7 F6 F6 Dm7 A7 Dm7 A7 F6 D7 G7 C7"},
+  tuneup:{name:"Tune Up",key:2,ch:"Em7 A7 Dmaj7 Dmaj7 Dm7 G7 Cmaj7 Cmaj7 Cm7 F7 Bbmaj7 Bbmaj7 Em7 F7 Dmaj7 A7"},
+  ladybird:{name:"Lady Bird",key:0,ch:"Cmaj7 Cmaj7 Fm7 Bb7 Cmaj7 Cmaj7 Bbm7 Eb7 Abmaj7 Abmaj7 Am7 D7 Dm7 G7 Cmaj7 G7"},
+  maiden:{name:"Maiden Voyage",key:7,ch:"D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4 D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4 Eb7sus4 Eb7sus4 Eb7sus4 Eb7sus4 Dbm7 Dbm7 Dbm7 Dbm7 D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4"},
+  sowhat:{name:"So What",key:0,ch:"Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7"},
+  cantaloupe:{name:"Cantaloupe Island",key:8,ch:"Fm7 Fm7 Fm7 Fm7 Db7 Db7 Db7 Db7 Dm7 Dm7 Dm7 Dm7 Fm7 Fm7 Fm7 Fm7"},
+  watermelon:{name:"Watermelon Man",key:5,ch:"F7 F7 F7 F7 Bb7 Bb7 F7 F7 C7 Bb7 C7 Bb7 F7 F7 F7 F7"},
+  bbblues:{name:"Blues in B♭",key:10,ch:"Bb7 Eb7 Bb7 Bb7 Eb7 Eb7 Bb7 G7 Cm7 F7 Bb7 F7"},
+  minblues:{name:"Minor Blues in C",key:3,ch:"Cm7 Cm7 Cm7 Cm7 Fm7 Fm7 Cm7 Cm7 Ab7 G7 Cm7 G7"}
+};
+for(const t of Object.values(TUNES)) t.chords=t.ch.split(" ");
+const QUAL={ // comping tones above the root (rootless-style, with 9ths where they suit)
+  "maj7":[4,7,11,14], "6":[4,7,9,14], "":[4,7,9,14], "m7":[3,7,10,14], "m6":[3,7,9,14], "mMaj7":[3,7,11,14],
+  "7":[4,7,10,14], "7sus4":[5,7,10,14], "7#11":[4,10,14,18], "m7b5":[3,6,10,12], "dim7":[3,6,9,12] };
+function parseChord(sym){ const m=sym.match(/^([A-G])([b#]?)(.*)$/); const pc=({C:0,D:2,E:4,F:5,G:7,A:9,B:11})[m[1]]+(m[2]==="b"?-1:m[2]==="#"?1:0);
+  return {pc:(pc+12)%12, q:QUAL[m[3]]?m[3]:"7"}; }
+const pretty=sym=>sym.replace(/^([A-G])b/,"$1♭").replace(/^([A-G])#/,"$1♯").replace("mMaj7","m(maj7)").replace("b5","♭5").replace("#11","♯11").replace("7sus4","7sus");
+let randKey=null;
+function pickRandom(){ const ks=Object.keys(TUNES).filter(k=>k!==randKey); randKey=ks[Math.floor(Math.random()*ks.length)]; }
+const backTune=()=>{ const v=$("tuneSel").value; if(v==="random"){ if(!randKey) pickRandom(); return TUNES[randKey]; } return TUNES[v]||null; };
+const isRandom=()=>$("tuneSel").value==="random";
+let prevVoicing=null, lastBass=null, formStart=0;
+function voicing(sym){ // closest-moving voicing of the chord in the middle register
+  const {pc,q}=parseChord(sym), pcs=QUAL[q].map(i=>(pc+i)%12);
+  let best=null, bestScore=1e9;
+  for(let base=50;base<=62;base++){
+    const notes=pcs.map(c=>{ let n=base; while(n%12!==c) n++; return n; }).sort((a,b)=>a-b);
+    if(notes[notes.length-1]-notes[0]>14) continue;
+    const score=prevVoicing?notes.reduce((s,n,i)=>s+Math.abs(n-(prevVoicing[i]??n)),0):Math.abs(notes.reduce((a,b)=>a+b,0)/notes.length-60);
+    if(score<bestScore){ bestScore=score; best=notes; } }
+  prevVoicing=best; return best; }
+function bassLine(sym, nextSym){ // four walking quarter notes ending with an approach to the next root
+  const {pc,q}=parseChord(sym), nx=parseChord(nextSym), iv=QUAL[q];
+  const near=(c,ref)=>{ let n=31+((c-31)%12+12)%12; if(ref!=null){ while(n-ref>6) n-=12; while(ref-n>6) n+=12; } if(n<31) n+=12; if(n>50) n-=12; return n; };
+  const r=near(pc,lastBass), third=r+(iv[0]===3?3:4), fifth=r+(q==="m7b5"||q==="dim7"?6:7);
+  const two=Math.random()<0.5?third:fifth, three=two===third?fifth:(Math.random()<0.5?third:r+12>50?r:r+12);
+  const nr=near(nx.pc,r), four=Math.random()<0.7?nr+(Math.random()<0.5?1:-1):nr+(nr>40?-5:7);
+  lastBass=nr; return [r,two,three,four]; }
+const COMP=[[[0,0,1.6]],[[0,0,0.9],[1,1,0.6]],[[1,1,1.2]],[[0,0,0.6],[2,1,0.8]],[[0,0,0.9],[2,0,0.7]]]; // [beat, offbeat?, length in beats]
+let back=null;
+function keyShift(){ const t=backTune(); if(!t||!$("followKey").checked) return 0; const k=t.key; return k>6?k-12:k; }
+function lcm(a,b){ return a/gcd(a,b)*b; }
+function backInfo(){ const t=backTune(); document.querySelectorAll(".backOnly").forEach(x=>x.hidden=!t); if(!t) return;
+  const F=t.chords.length, cb=cycleBars(), L=lcm(cb,F), ch=L/F;
+  $("backHint").textContent = isRandom() ? "A random tune each chorus (now "+t.name+", "+F+" bars). The pattern lines up every "+cb+" bar"+(cb>1?"s":"")+", so it keeps landing in new places in each form." : (F%cb===0)
+    ? "This pattern lines up every "+cb+" bar"+(cb>1?"s":"")+", which divides the "+F+"-bar form, so it meets the top of the form every chorus. Try another pattern for more drift."
+    : "Pattern lines up every "+cb+" bar"+(cb>1?"s":"")+"; the form is "+F+" bars. They only meet at the top of the form again after "+ch+" choruses ("+L+" bars).";
+  if(!playing){ $("chordName").textContent=pretty(t.chords[0]); $("formPos").textContent="bar 1 of "+F; $("chordNext").textContent="then "+pretty(t.chords[1%F]); } }
 let b0=0, rep=0, drm=null, ctx=null, met=null, pat=null, playing=false, timer=null, raf=0, next=0, bar=0, pos=0, vis=[], cyc=0;
 function schedBar(t0){ const sub=+$("sub").value, per=4*sub, beatLen=60/+$("tempo").value, step=beatLen/sub, p=pattern(), cb=cycleBars();
   if(pos%p.length===0 && (bar-b0)%cb===0) pos=0;
@@ -278,17 +353,27 @@ function schedBar(t0){ const sub=+$("sub").value, per=4*sub, beatLen=60/+$("temp
   if(dv!=="off"){ const D=(n,t,v)=>drum(n,t,v);
     for(let i=0;i<4;i++){ D("hihat",sT(i,false),i%2?0.45:0.6); D("hihat",sT(i,true),0.3); }
     D("kick",sT(0,false),0.9); D("kick",sT(2,false),0.75); D("kick",sT(2,true),0.35); D("snare",sT(1,false),0.6); D("snare",sT(3,false),0.65); }
+  let tn=backTune(); let chordInfo=null;
+  if(tn && isRandom() && bar-formStart>=tn.chords.length){ pickRandom(); tn=backTune(); formStart=bar; prevVoicing=null; }
+  if(tn){ const F=tn.chords.length, fb=((bar-formStart)%F+F)%F, sym=tn.chords[fb], nsym=tn.chords[(fb+1)%F];
+    chordInfo={sym, nsym, fb, F, chorus:Math.floor((bar-formStart)/F)+1, name:tn.name};
+    const bl=bassLine(sym,nsym); bl.forEach((m,i)=>MTS.piano(m,t0+i*beatLen,beatLen*0.92,i===0?0.8:0.68,back));
+    const vc=voicing(sym), cp=COMP[Math.floor(Math.random()*COMP.length)];
+    for(const [bt,off,len] of cp) MTS.chord(vc,sT(bt,!!off),len*beatLen,0.42+Math.random()*0.08,back); }
+  vis.push({t:t0,bar,chord:chordInfo,chordOnly:true});
   for(let i=0;i<per;i++){ const v=p[(pos+i)%p.length]; const tt=sub===2&&i%2===1?t0+Math.floor(i/2)*beatLen+sw*beatLen:t0+i*step; const rr=rep+Math.floor((pos+i)/L); if(v&&!silent) tok(ctx,pat,tt,v===2,pitchFor((pos+i)%L,rr)); vis.push({form:statusTag(rr),t:sub===2&&i%2===1?t0+Math.floor(i/2)*beatLen+sw*beatLen:t0+i*step,cell:((bar-b0)%cb)+"_"+i,bar,show:(bar-b0)%cb<64,silent}); }
   rep+=Math.floor((pos+per)/L); pos=(pos+per)%L; bar++; return 4*beatLen; }
 function tickSched(){ while(playing && next<ctx.currentTime+LOOKAHEAD()) next+=schedBar(next); }
-function loop(){ raf=requestAnimationFrame(loop); const now=ctx.currentTime; let cur=null; while(vis.length&&vis[0].t<=now) cur=vis.shift(); if(!cur) return;
+function loop(){ raf=requestAnimationFrame(loop); const now=ctx.currentTime; let cur=null;
+  while(vis.length&&vis[0].t<=now){ const v=vis.shift(); if(v.chordOnly){ showChord(v.chord); continue; } cur=v; } if(!cur) return;
   document.querySelectorAll(".cell.now").forEach(x=>x.classList.remove("now")); if(cur.show){ const c=$("c"+cur.cell); if(c) c.classList.add("now"); }
   $("status").textContent="Bar "+(cur.bar+1)+(cur.silent?" · your turn":"")+(cur.form?" · "+cur.form:""); }
 async function start(){ await MTS.start(); ctx=MTS.ctx; noiseInit(ctx);
-  met=ctx.createGain(); met.gain.value=+$("vMet").value; met.connect(MTS.out); pat=ctx.createGain(); pat.gain.value=+$("vPat").value; pat.connect(MTS.out); drm=ctx.createGain(); drm.gain.value=+$("vDrum").value; drm.connect(MTS.out);
+  met=ctx.createGain(); met.gain.value=+$("vMet").value; met.connect(MTS.out); pat=ctx.createGain(); pat.gain.value=+$("vPat").value; pat.connect(MTS.out); drm=ctx.createGain(); drm.gain.value=+$("vDrum").value; drm.connect(MTS.out); back=ctx.createGain(); back.gain.value=+$("vBack").value*0.9; back.connect(MTS.out); prevVoicing=null; lastBass=null; formStart=0;
   softBus=ctx.createBiquadFilter(); softBus.type="lowpass"; softBus.frequency.value=6500; softBus.Q.value=0.5; const sh=ctx.createBiquadFilter(); sh.type="peaking"; sh.frequency.value=180; sh.gain.value=-3; softBus.connect(sh); sh.connect(drm);
   playing=true; bar=0; b0=0; pos=0; rep=0; vis=[]; next=ctx.currentTime+0.12; $("play").textContent="Stop"; MTS.wantAwake=true; MTS.keepAwake(true); tickSched(); timer=setInterval(tickSched,25); loop(); }
-function stop(){ playing=false; clearInterval(timer); cancelAnimationFrame(raf); met.disconnect(); pat.disconnect(); drm.disconnect(); MTS.wantAwake=false; MTS.keepAwake(false);
+function showChord(c){ if(!c) return; $("chordName").textContent=pretty(c.sym); $("formPos").textContent=c.name+" · bar "+(c.fb+1)+" of "+c.F+" · chorus "+c.chorus; $("chordNext").textContent="then "+pretty(c.nsym); }
+function stop(){ playing=false; clearInterval(timer); cancelAnimationFrame(raf); met.disconnect(); pat.disconnect(); drm.disconnect(); back.disconnect(); MTS.wantAwake=false; MTS.keepAwake(false);
   $("play").textContent="Play"; $("status").textContent="Bar –"; document.querySelectorAll(".cell.now").forEach(x=>x.classList.remove("now")); }
 $("play").addEventListener("click",()=>playing?stop():start());
 $("randPat").addEventListener("click",()=>{ randPattern(); $("a").dispatchEvent(new Event("change")); });
@@ -306,9 +391,11 @@ $("pitch").addEventListener("change",formHint); $("scale").addEventListener("cha
 $("tempo").addEventListener("input",e=>$("tempoV").textContent=e.target.value);
 $("vMet").addEventListener("input",e=>{ if(met) met.gain.setTargetAtTime(+e.target.value,ctx.currentTime,0.03); });
 $("vPat").addEventListener("input",e=>{ if(pat) pat.gain.setTargetAtTime(+e.target.value,ctx.currentTime,0.03); });
+$("vBack").addEventListener("input",e=>{ if(back) back.gain.setTargetAtTime(+e.target.value*0.9,ctx.currentTime,0.03); });
+$("tuneSel").addEventListener("change",()=>{ randKey=null; prevVoicing=null; lastBass=null; if(playing) formStart=bar; backInfo(); });
 $("vDrum").addEventListener("input",e=>{ if(drm) drm.gain.setTargetAtTime(+e.target.value,ctx.currentTime,0.03); });
 document.addEventListener("visibilitychange",()=>{ if(playing) tickSched(); });
-label();
+label(); backInfo();
 })();
 </script>
 

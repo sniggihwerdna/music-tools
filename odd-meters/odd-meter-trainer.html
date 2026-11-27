@@ -108,8 +108,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <a href="./" style="display:inline-block;margin:0 0 10px;font:600 14px system-ui,-apple-system,sans-serif;color:#23675B;text-decoration:none">&lsaquo; Odd Meters</a>
 
   <header>
-    <h1>Odd Meter Trainer <span class="ver">v13</span></h1>
-    <p class="sub">Short bars of 3, 4 and 5 combined into a cycle like 3+5+4, or a single odd meter. A count-in, then it loops until you skip or stop. A steady pulse ticks every eighth; pitched notes mark the downbeat (highest), each group start (middle) and the other eighths (low).</p>
+    <h1>Odd Meter Trainer <span class="ver">v14</span></h1>
+    <p class="sub">Short bars of 3, 4 and 5 combined into a cycle like 3+5+4, or a single odd meter. A count-in, then it loops until you skip or stop. A steady pulse ticks every eighth; pitched notes mark the downbeat (highest), each group start (middle) and the other eighths (low). Add a jazz-standard backing track and every short bar gets the next chord of the tune, so the cycle drifts against the form.</p>
   </header>
 
   <div class="transport">
@@ -125,6 +125,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <div class="stat"><span class="label" id="unitLab">Bar</span><b id="barOut">–</b></div>
         <div class="stat"><span class="label">Round</span><b id="roundOut">–</b></div>
         <div class="stat"><span class="label">BPM</span><b id="tempoOut">–</b></div>
+        <div class="stat backOnly" hidden><span class="label" id="chordLab">Chord</span><b id="chordOut">–</b></div>
       </div>
     </div>
     <div class="bars" id="bars"></div>
@@ -165,6 +166,14 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="f wide"><label for="grouping">Order of groups</label>
         <select id="grouping"><option value="mixed" selected>Random order</option><option value="three-last">Longest groups at the end (e.g. 2+2+3)</option><option value="all3">Also allow equal groups (e.g. 3+3)</option></select></div>
       <div class="f check"><input id="sameNo" type="checkbox" checked><label for="sameNo">Never the same meter twice in a row</label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Backing track</legend>
+      <div class="f wide"><label for="tuneSel">Jazz standard · one chord per short bar</label><select id="tuneSel"><option value="off">Off</option><option value="random">Random: a new tune each chorus</option><option value="allofme">All of Me (32 bars)</option><option value="autumn">Autumn Leaves (32 bars)</option><option value="bluebossa">Blue Bossa (16 bars)</option><option value="wineroses">Days of Wine and Roses (32 bars)</option><option value="fblues">Jazz Blues in F (12 bars)</option><option value="bbblues">Blues in B♭ (12 bars)</option><option value="justfriends">Just Friends (32 bars)</option><option value="ladybird">Lady Bird (16 bars)</option><option value="maiden">Maiden Voyage (32 bars)</option><option value="minblues">Minor Blues in C (12 bars)</option><option value="solar">Solar (12 bars)</option><option value="sowhat">So What (32 bars)</option><option value="summertime">Summertime (16 bars)</option><option value="sgb">Sweet Georgia Brown (32 bars)</option><option value="atrain">Take the A Train (32 bars)</option><option value="anotheryou">There Will Never Be Another You (32 bars)</option><option value="tuneup">Tune Up (16 bars)</option><option value="watermelon">Watermelon Man (16 bars)</option><option value="cantaloupe">Cantaloupe Island (16 bars)</option><option value="flyme">Fly Me to the Moon (32 bars)</option></select></div>
+      <div class="f backOnly" hidden><label for="backVol">Backing volume</label><input id="backVol" type="range" min="0" max="1" step="0.01" value="0.7"></div>
+      <div class="f check backOnly" hidden><input id="followChord" type="checkbox" checked><label for="followChord">Pitched notes use the chord's notes</label></div>
+      <p class="hint" id="backHint">Piano chords and bass, one chord for every short bar (3, 4 or 5 eighths), moving through the tune's form.</p>
     </fieldset>
 
     <fieldset>
@@ -215,6 +224,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <p class="foot">No sound on an iPhone? Turn the volume up and tap Start again. The page tries to play through the silent switch, but older iOS versions may still need the switch off.</p>
 </div>
 
+<script src="../sounds.js"></script>
 <script>
 (() => {
 // Background-safe timing: when the screen is off or the app is in the background, phones slow down timers,
@@ -261,7 +271,7 @@ function newCycle(){
     }
     key=c.bars.map(b=>b.n).join("+"); tries++;
   } while($("sameNo").checked && key===lastKey && tries<20);
-  lastKey=key; cyc=c; makeStartNotes(); newRhythm();
+  lastKey=key; cyc=c; makeStartNotes(); newRhythm(); if(typeof backInfo==="function") backInfo();
 }
 function newRhythm(){ const d=+$("density").value; rhythm=cyc.bars.map(b=>Array.from({length:b.n},(_,i)=>i===0||Math.random()<d)); render(); }
 
@@ -305,16 +315,17 @@ function silentWavURL(){
 async function ensureAudio(){
   try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}
   try{ if(!silentEl){ silentEl=new Audio(silentWavURL()); silentEl.loop=true; } await silentEl.play(); }catch(e){}
+  if(!ctx && window.MTS){ try{ await MTS.start(); }catch(e){} }
   if(!ctx){
-    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    ctx=(window.MTS && MTS.ctx) || new (window.AudioContext||window.webkitAudioContext)();
     comp=ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
     const mk=id=>{ const g=ctx.createGain(); g.gain.value=+$(id).value; g.connect(comp); return g; };
-    pulseBus=mk("pulseVol"); pitchBus=mk("pitchVol"); clapBus=mk("clapVol");
+    pulseBus=mk("pulseVol"); pitchBus=mk("pitchVol"); clapBus=mk("clapVol"); backBus=mk("backVol");
     noiseBuf=ctx.createBuffer(1,ctx.sampleRate*0.5,ctx.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   }
   if(ctx.state!=="running") await ctx.resume();
 }
-[["pulseVol",()=>pulseBus],["pitchVol",()=>pitchBus],["clapVol",()=>clapBus]].forEach(([id,get])=>$(id).addEventListener("input",()=>{ const g=get(); if(g) g.gain.setTargetAtTime(+$(id).value,ctx.currentTime,.02); }));
+[["pulseVol",()=>pulseBus],["pitchVol",()=>pitchBus],["clapVol",()=>clapBus],["backVol",()=>backBus]].forEach(([id,get])=>$(id).addEventListener("input",()=>{ const g=get(); if(g) g.gain.setTargetAtTime(+$(id).value,ctx.currentTime,.02); }));
 function env(g,at,peak,decay){ g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(peak,at+0.002); g.gain.exponentialRampToValueAtTime(0.0001,at+decay); }
 function tone(dest,at,freq,type,peak,decay,glideTo){ const o=ctx.createOscillator(),g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(freq,at); if(glideTo) o.frequency.exponentialRampToValueAtTime(glideTo,at+decay*0.6); env(g,at,peak,decay); o.connect(g); g.connect(dest); o.start(at); o.stop(at+decay+0.02); }
 function noise(dest,at,freq,q,peak,decay){ const s=ctx.createBufferSource(); s.buffer=noiseBuf; const f=ctx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=freq; f.Q.value=q; const g=ctx.createGain(); env(g,at,peak,decay); s.connect(f); f.connect(g); g.connect(dest); s.start(at); s.stop(at+decay+0.02); }
@@ -338,7 +349,7 @@ function pulse(at,kind){
 const NN=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 ["pHigh","pMid","pLow"].forEach(id=>{ for(let m=48;m<=96;m++) $(id).add(new Option(NN[m%12]+(Math.floor(m/12)-1),m)); });
 function setPitchDefaults(){ $("pHigh").value="79"; $("pMid").value="72"; $("pLow").value="60"; } // G5, C5, C4
-const mHz=id=>440*Math.pow(2,(+$(id).value-69)/12);
+const mHz=id=>440*Math.pow(2,(snap(+$(id).value)-69)/12);
 // group-start note: the first one after the downbeat is the chosen note, then each later one moves by the step
 const toHz=m=>440*Math.pow(2,(m-69)/12);
 // random group-start notes: picked once per cycle from a major pentatonic around the chosen note, no repeats in a row
@@ -351,8 +362,8 @@ function makeStartNotes(){
   cyc.startNotes=out;
 }
 const midHz=gn=>{
-  if($("pStep").value==="rand"){ if(!cyc.startNotes) makeStartNotes(); return toHz(cyc.startNotes[Math.max(0,gn-1)] ?? +$("pMid").value); }
-  return mHz("pMid")*Math.pow(2,(+$("pStep").value*Math.max(0,gn-1))/12);
+  if($("pStep").value==="rand"){ if(!cyc.startNotes) makeStartNotes(); return toHz(snap(cyc.startNotes[Math.max(0,gn-1)] ?? +$("pMid").value)); }
+  return toHz(snap(+$("pMid").value+(+$("pStep").value*Math.max(0,gn-1))));
 };
 // tracking high-pass: removes rumble below each note (cutoff follows the note's pitch)
 function trackHP(f,dest,C,fp){ const a=C.createBiquadFilter(), b=C.createBiquadFilter(); a.type=b.type="highpass"; a.Q.value=0.54; b.Q.value=1.31;
@@ -366,9 +377,9 @@ function blip(at,f,pk,len){
 }
 // the start of the cycle: 1-5-1 figure, chord, or single note (top = the downbeat note)
 function downbeat(at,e){
-  const top=+$("pHigh").value, fig=$("pFig").value, len=Math.min(0.25,e*0.9);
+  const top=snap(+$("pHigh").value), fig=$("pFig").value, len=Math.min(0.25,e*0.9);
   if(fig==="single"){ blip(at,toHz(top),0.45,len); return; }
-  const notes=[top-12,top-5,top];
+  const notes=[top-12,snap(top-5),top];
   if(fig==="chord"){ notes.forEach(m=>blip(at,toHz(m),0.26,len*1.3)); return; }
   const step=Math.min(0.07,e/3);
   notes.forEach((m,i)=>blip(at+i*step,toHz(m),i===2?0.42:0.32,i===2?len:step*1.3));
@@ -398,6 +409,73 @@ function hiLo(at,e,kind,gn=1){
 }
 function clap(at){ [0,0.008,0.017].forEach((d,i)=>noise(clapBus,at+d,1400,1.1,i===2?0.6:0.32,i===2?0.12:0.02)); }
 
+const TUNES={
+  autumn:{name:"Autumn Leaves",key:10,ch:"Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Am7b5 D7 Gm6 Gm6 Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Am7b5 D7 Gm6 Gm6"},
+  allofme:{name:"All of Me",key:0,ch:"Cmaj7 Cmaj7 E7 E7 A7 A7 Dm7 Dm7 E7 E7 Am7 Am7 D7 D7 Dm7 G7 Cmaj7 Cmaj7 E7 E7 A7 A7 Dm7 Dm7 Fmaj7 Fm6 Em7 A7 Dm7 G7 C6 G7"},
+  flyme:{name:"Fly Me to the Moon",key:0,ch:"Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 A7 Dm7 G7 Cmaj7 Am7 Dm7 G7 Cmaj7 E7 Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 A7 Dm7 G7 Em7 A7 Dm7 G7 Cmaj7 E7"},
+  atrain:{name:"Take the A Train",key:0,ch:"Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7 Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7 Fmaj7 Fmaj7 Fmaj7 Fmaj7 D7 D7 Dm7 G7 Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7"},
+  bluebossa:{name:"Blue Bossa",key:3,ch:"Cm7 Cm7 Fm7 Fm7 Dm7b5 G7 Cm7 Cm7 Ebm7 Ab7 Dbmaj7 Dbmaj7 Dm7b5 G7 Cm7 G7"},
+  summertime:{name:"Summertime",key:5,ch:"Dm6 A7 Dm6 Dm6 Gm7 Gm7 A7 A7 Dm6 A7 Dm6 Dm6 Fmaj7 A7 Dm6 A7"},
+  solar:{name:"Solar",key:3,ch:"CmMaj7 CmMaj7 Gm7 C7 Fmaj7 Fmaj7 Fm7 Bb7 Ebmaj7 Ab7 Dbmaj7 G7"},
+  fblues:{name:"Jazz Blues in F",key:5,ch:"F7 Bb7 F7 F7 Bb7 Bb7 F7 D7 Gm7 C7 F7 C7"},
+  anotheryou:{name:"There Will Never Be Another You",key:3,ch:"Ebmaj7 Ebmaj7 Dm7b5 G7 Cm7 Cm7 Bbm7 Eb7 Abmaj7 Db7 Ebmaj7 Cm7 F7 F7 Fm7 Bb7 Ebmaj7 Ebmaj7 Dm7b5 G7 Cm7 Cm7 Bbm7 Eb7 Abmaj7 Db7 Ebmaj7 C7 Fm7 Bb7 Ebmaj7 Bb7"},
+  justfriends:{name:"Just Friends",key:7,ch:"Cmaj7 Cmaj7 Cm7 F7 Gmaj7 Gmaj7 Bbm7 Eb7 Am7 D7 Bm7 E7 A7 A7 Am7 D7 Cmaj7 Cmaj7 Cm7 F7 Gmaj7 Gmaj7 Bbm7 Eb7 Am7 D7 Bm7 E7 Am7 D7 Gmaj7 D7"},
+  wineroses:{name:"Days of Wine and Roses",key:5,ch:"Fmaj7 Eb7 Am7 D7 Gm7 Gm7 Bbm7 Eb7 Am7 D7 Gm7 C7 Am7 D7 Gm7 C7 Fmaj7 Eb7 Am7 D7 Gm7 Gm7 Bbm7 Eb7 Fmaj7 Bbm7 Am7 D7 Gm7 C7 Fmaj7 C7"},
+  sgb:{name:"Sweet Georgia Brown",key:5,ch:"D7 D7 G7 G7 C7 C7 F6 F6 D7 D7 G7 G7 Dm7 A7 Dm7 A7 D7 D7 G7 G7 C7 C7 F6 F6 Dm7 A7 Dm7 A7 F6 D7 G7 C7"},
+  tuneup:{name:"Tune Up",key:2,ch:"Em7 A7 Dmaj7 Dmaj7 Dm7 G7 Cmaj7 Cmaj7 Cm7 F7 Bbmaj7 Bbmaj7 Em7 F7 Dmaj7 A7"},
+  ladybird:{name:"Lady Bird",key:0,ch:"Cmaj7 Cmaj7 Fm7 Bb7 Cmaj7 Cmaj7 Bbm7 Eb7 Abmaj7 Abmaj7 Am7 D7 Dm7 G7 Cmaj7 G7"},
+  maiden:{name:"Maiden Voyage",key:7,ch:"D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4 D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4 Eb7sus4 Eb7sus4 Eb7sus4 Eb7sus4 Dbm7 Dbm7 Dbm7 Dbm7 D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4"},
+  sowhat:{name:"So What",key:0,ch:"Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7"},
+  cantaloupe:{name:"Cantaloupe Island",key:8,ch:"Fm7 Fm7 Fm7 Fm7 Db7 Db7 Db7 Db7 Dm7 Dm7 Dm7 Dm7 Fm7 Fm7 Fm7 Fm7"},
+  watermelon:{name:"Watermelon Man",key:5,ch:"F7 F7 F7 F7 Bb7 Bb7 F7 F7 C7 Bb7 C7 Bb7 F7 F7 F7 F7"},
+  bbblues:{name:"Blues in B♭",key:10,ch:"Bb7 Eb7 Bb7 Bb7 Eb7 Eb7 Bb7 G7 Cm7 F7 Bb7 F7"},
+  minblues:{name:"Minor Blues in C",key:3,ch:"Cm7 Cm7 Cm7 Cm7 Fm7 Fm7 Cm7 Cm7 Ab7 G7 Cm7 G7"}
+};
+for(const t of Object.values(TUNES)) t.chords=t.ch.split(" ");
+const QUAL={ // comping tones above the root (rootless-style, with 9ths where they suit)
+  "maj7":[4,7,11,14], "6":[4,7,9,14], "":[4,7,9,14], "m7":[3,7,10,14], "m6":[3,7,9,14], "mMaj7":[3,7,11,14],
+  "7":[4,7,10,14], "7sus4":[5,7,10,14], "7#11":[4,10,14,18], "m7b5":[3,6,10,12], "dim7":[3,6,9,12] };
+function parseChord(sym){ const m=sym.match(/^([A-G])([b#]?)(.*)$/); const pc=({C:0,D:2,E:4,F:5,G:7,A:9,B:11})[m[1]]+(m[2]==="b"?-1:m[2]==="#"?1:0);
+  return {pc:(pc+12)%12, q:QUAL[m[3]]?m[3]:"7"}; }
+const pretty=sym=>sym.replace(/^([A-G])b/,"$1♭").replace(/^([A-G])#/,"$1♯").replace("mMaj7","m(maj7)").replace("b5","♭5").replace("#11","♯11").replace("7sus4","7sus");
+let randKey=null;
+function pickRandom(){ const ks=Object.keys(TUNES).filter(k=>k!==randKey); randKey=ks[Math.floor(Math.random()*ks.length)]; }
+const backTune=()=>{ const v=$("tuneSel").value; if(v==="random"){ if(!randKey) pickRandom(); return TUNES[randKey]; } return TUNES[v]||null; };
+const isRandom=()=>$("tuneSel").value==="random";
+let prevVoicing=null, lastBass=null, formBar=0, curChord=null, backBus=null;
+function voicing(sym){ const {pc,q}=parseChord(sym), pcs=QUAL[q].map(i=>(pc+i)%12); let best=null, bs=1e9;
+  for(let base=50;base<=62;base++){ const ns=pcs.map(c=>{ let n=base; while(n%12!==c) n++; return n; }).sort((a,b)=>a-b);
+    if(ns[ns.length-1]-ns[0]>14) continue;
+    const sc=prevVoicing?ns.reduce((t,n,i)=>t+Math.abs(n-(prevVoicing[i]??n)),0):Math.abs(ns.reduce((a,b)=>a+b,0)/ns.length-60);
+    if(sc<bs){ bs=sc; best=ns; } }
+  prevVoicing=best; return best; }
+function bassRoot(pc){ let n=31+((pc-31)%12+12)%12; if(lastBass!=null){ while(n-lastBass>6) n-=12; while(lastBass-n>6) n+=12; } if(n<31) n+=12; if(n>48) n-=12; return n; }
+function pno(m,at,dur,vel){ // recorded piano from ../sounds.js; soft synth if the samples aren't there
+  if(window.MTS && MTS.ctx===ctx && MTS.piano(m,at,dur,vel,backBus)) return;
+  tone(backBus,at,toHz(m),"triangle",0.25*vel,Math.min(1.2,dur)); }
+// one bar of backing: bass root (plus an approach note into the next chord in longer bars) and a held chord
+function backingBar(at,n,e,sym,nsym){
+  const {pc}=parseChord(sym), r=bassRoot(pc); lastBass=r;
+  const nr=bassRoot(parseChord(nsym).pc);
+  if(n>=4){ pno(r,at,(n-1)*e*0.95,0.78); pno(nr+(Math.random()<0.5?1:-1),at+(n-1)*e,e*0.9,0.6); }
+  else pno(r,at,n*e*0.95,0.78);
+  const v=voicing(sym), vel=0.42+Math.random()*0.08;
+  v.forEach((m,i)=>pno(m,at+i*0.008,n*e*0.92,vel));
+  if(n>=5 && Math.random()<0.5) v.forEach((m,i)=>pno(m,at+3*e+i*0.008,(n-3)*e*0.85,vel*0.8)); // light re-hit in a 5
+}
+// pitched notes snap to the current chord's tones while a backing track plays
+function snap(m){ if(!curChord || !$("followChord").checked) return m; const {pc,q}=parseChord(curChord), tones=[0,...QUAL[q].filter(i=>i<12)].map(i=>(pc+i)%12);
+  for(let d=0; d<7; d++){ if(tones.includes(((m-d)%12+12)%12)) return m-d; if(tones.includes((m+d)%12)) return m+d; } return m; }
+const gcd=(a,b)=>b?gcd(b,a%b):a, lcm=(a,b)=>a/gcd(a,b)*b;
+function backInfo(){ const t=backTune(); document.querySelectorAll(".backOnly").forEach(x=>x.hidden=!t);
+  if(!t){ $("backHint").textContent="Piano chords and bass, one chord for every short bar (3, 4 or 5 eighths), moving through the tune's form."; return; }
+  const F=t.chords.length, cb=cyc.bars.length;
+  if(isRandom()){ $("backHint").textContent="A random tune each chorus (now "+t.name+", "+F+" bars). Forms are 12, 16 or 32 bars, so the "+cb+"-bar cycle keeps landing in new places."; if(!playing){ $("chordOut").textContent=pretty(t.chords[0]); $("chordLab").textContent=t.name+" · 1/"+F; } return; }
+  $("backHint").textContent = cb===1 ? "Each "+total(cyc)+"/8 bar gets the next chord. With one bar per cycle the chords simply follow the form; switch to Combined bars for drift."
+    : (F%cb===0 ? "This cycle is "+cb+" bars, which divides the "+F+"-bar form, so it meets the top of the form every chorus. Pick another cycle length for more drift."
+    : "The cycle is "+cb+" bars and the form is "+F+" bars, so a cycle only starts at the top of the form again after "+(lcm(cb,F)/F)+" choruses ("+lcm(cb,F)+" bars).");
+  if(!playing){ $("chordOut").textContent=pretty(t.chords[0]); $("chordLab").textContent=t.name+" · 1/"+F; } }
+
 // ---------- sequencing ----------
 // queue items are whole cycles (a single meter is a one-bar cycle)
 let playing=false, timer=null, raf=null, nextTime=0, queue=[], vis=[], tempo=240, roundsDone=0, needCount=true;
@@ -414,8 +492,14 @@ function scheduleItem(item){
   const e=60/tempo, c=cyc, r=rhythm.map(x=>x.slice()), drop=item.type==="drop", what=$("dropWhat").value;
   let t=nextTime, flat=0, gn=0;   // gn counts group starts after the downbeat
   vis.push({t,kind:"item",item,round:roundsDone,tempo});
+  let tn=backTune();
   c.bars.forEach((bar,bi)=>{
+    if(tn && isRandom() && item.type!=="count" && formBar>=tn.chords.length){ pickRandom(); tn=backTune(); formBar=0; prevVoicing=null; }
     let idx=0;
+    curChord=null;
+    if(tn && item.type!=="count"){ const F=tn.chords.length, fb=formBar%F, sym=tn.chords[fb], nsym=tn.chords[(fb+1)%F];
+      curChord=sym; if(!(drop && what==="all")) backingBar(t,bar.n,e,sym,nsym);
+      vis.push({t,kind:"chord",sym,fb,F,chorus:Math.floor(formBar/F)+1,name:tn.name}); formBar++; }
     bar.groups.forEach((size,gi)=>{
       for(let k=0;k<size;k++){
         const at=t+idx*e;
@@ -458,12 +542,13 @@ function show(v){
     ph.textContent = b.type==="count"?"Count-in" : b.type==="drop"?($("dropWhat").value==="all"?"Silent – keep counting":"Your turn – sing the notes") : b.back?"Back in – with you?" : "Listen / play";
     $("barOut").textContent=`${b.i+1} / ${b.of}`; $("roundOut").textContent=$("loop").checked?`${v.round}`:`${v.round} / ${settings().rounds}`; $("tempoOut").textContent=v.tempo;
     $("bars").classList.toggle("dim", b.type==="drop" && $("hide").checked);
-  } else { cells.forEach(c=>c.classList.remove("on")); cells[v.flat]?.classList.add("on"); }
+  } else if(v.kind==="chord"){ $("chordOut").textContent=pretty(v.sym); $("chordLab").textContent=v.name+" · "+(v.fb+1)+"/"+v.F+(v.chorus>1?" · ×"+v.chorus:""); }
+  else { cells.forEach(c=>c.classList.remove("on")); cells[v.flat]?.classList.add("on"); }
 }
 
 async function start(){
   await ensureAudio(); keepAwake(true);
-  tempo=clamp(+$("tStart").value||130,40,600); needCount=true; roundsDone=0; queue=[]; vis=[];  // count-in, then the loop
+  tempo=clamp(+$("tStart").value||130,40,600); formBar=0; prevVoicing=null; lastBass=null; needCount=true; roundsDone=0; queue=[]; vis=[];  // count-in, then the loop
   nextTime=ctx.currentTime+0.1; playing=true; $("play").textContent="Stop"; $("tempoOut").textContent=tempo;
   scheduler(); frame();
 }
@@ -471,23 +556,25 @@ function stop(){
   playing=false; clearTimeout(timer); cancelAnimationFrame(raf);
   if(ctx){ // cut off anything already scheduled ahead by swapping in fresh outputs
     const fresh=id=>{ const g=ctx.createGain(); g.gain.value=+$(id).value; g.connect(comp); return g; };
-    try{ pulseBus.disconnect(); pitchBus.disconnect(); clapBus.disconnect(); }catch(e){}
-    pulseBus=fresh("pulseVol"); pitchBus=fresh("pitchVol"); clapBus=fresh("clapVol"); }
+    try{ pulseBus.disconnect(); pitchBus.disconnect(); clapBus.disconnect(); backBus.disconnect(); }catch(e){}
+    pulseBus=fresh("pulseVol"); pitchBus=fresh("pitchVol"); clapBus=fresh("clapVol"); backBus=fresh("backVol"); }
   keepAwake(false);
   $("play").textContent="Start"; $("phase").className="phase"; $("phase").textContent="Ready"; $("barOut").textContent="–"; $("roundOut").textContent="–";
-  $("bars").classList.remove("dim"); cells.forEach(c=>c.classList.remove("on"));
+  $("bars").classList.remove("dim"); cells.forEach(c=>c.classList.remove("on")); backInfo();
 }
 $("play").addEventListener("click",()=>playing?stop():start());
 $("pTest").addEventListener("click",async()=>{ await ensureAudio(); const t=ctx.currentTime+0.05, e=0.32; makeStartNotes(); hiLo(t,e,"cycle1"); hiLo(t+e,e,"tick"); hiLo(t+2*e,e,"group",1); hiLo(t+3*e,e,"tick"); hiLo(t+4*e,e,"group",2); hiLo(t+5*e,e,"tick"); hiLo(t+6*e,e,"group",3); hiLo(t+7*e,e,"tick"); });
 $("next").addEventListener("click",()=>{ newCycle(); if(playing){ tempo=pickTempo(); needCount=true; roundsDone=0; queue=[]; } });
 ["mode","m5","m7","m9","m10","m11","m13","m15","c3","c4","c5","c6","c7","c8","c9","cycleLen","repeatOk","grouping","sizes"].forEach(id=>$(id).addEventListener("change",()=>{ newCycle(); if(playing){ needCount=true; roundsDone=0; queue=[]; } }));
 ["rhythm","density"].forEach(id=>$(id).addEventListener("change",newRhythm));
+$("tuneSel").addEventListener("change",()=>{ randKey=null; formBar=0; prevVoicing=null; lastBass=null; backInfo(); });
 ["pHigh","pMid","pLow","pStep"].forEach(id=>$(id).addEventListener("change",makeStartNotes));
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && playing){ keepAwake(true); if(ctx && ctx.state!=="running") ctx.resume(); } });
 
 // open on this version's defaults, not settings a browser restored
 function defaults(){ try{ $("opts").reset(); }catch(e){} $("singleBox").hidden=true; $("compBox").hidden=false; setPitchDefaults(); }
 defaults();
+$("tuneSel").value="off";
 window.addEventListener("pageshow",ev=>{ if(ev.persisted && !playing){ defaults(); newCycle(); } });
 newCycle();
 })();

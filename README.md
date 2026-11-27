@@ -6,6 +6,7 @@ Tap a link to open the tool. These are the links to share.
 
 ### Odd meters
 - **Odd Meter Trainer:** https://sniggihwerdna.github.io/music-tools/odd-meters/odd-meter-trainer.html
+- **Meter Changes:** https://sniggihwerdna.github.io/music-tools/odd-meters/meter-changes.html
 - **Irrational Meters:** https://sniggihwerdna.github.io/music-tools/odd-meters/irrational-meters.html
 - **5/4 Groove:** https://sniggihwerdna.github.io/music-tools/odd-meters/five-four-groove.html
 - **Odd Grooves:** https://sniggihwerdna.github.io/music-tools/odd-meters/odd-grooves.html
