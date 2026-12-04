@@ -51,6 +51,10 @@ button:active{transform:translateY(1px)}
 .notes{display:flex;flex-wrap:wrap;gap:6px}
 .note{font-family:var(--mono);font-size:15px;padding:7px 10px;border-radius:8px;background:var(--chip);min-width:46px;text-align:center;font-variant-numeric:tabular-nums;transition:background .08s,color .08s}
 .note.on{background:var(--brass);color:#1A1206}
+.note small{display:block;font-size:10.5px;line-height:1.1;color:var(--muted);margin-top:2px}
+.note.on small{color:#1A1206}
+.note.breath{background:transparent;border:1.5px dashed var(--line);color:var(--muted);font-style:italic;font-family:var(--body);min-width:0}
+.note.breath.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg,#fff);font-style:normal}
 canvas{width:100%;height:84px;display:block}
 .bar{height:4px;background:var(--chip);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--accent)}
@@ -77,7 +81,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <a href="./" style="display:inline-block;margin:0 0 10px;font:600 14px system-ui,-apple-system,sans-serif;color:#23675B;text-decoration:none">&lsaquo; Vocal Exercises</a>
 
   <header>
-    <h1>Wide Interval Trainer <span id="ver" style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v2</span></h1>
+    <h1>Wide Interval Trainer <span id="ver" style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v3</span></h1>
     <p class="sub">Random strings of wide leaps, spread over up to two octaves, repeated and moved through the keys like Vocal Exercise Patterns. By default no step is smaller than a 4th. Slower tempo so you can find each note.</p>
   </header>
 
@@ -137,6 +141,21 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <select id="sub"><option value="0.25">Whole notes (4 beats each)</option><option value="0.5">Half notes (2 beats each)</option><option value="1">Quarters (1 per beat)</option><option value="2" selected>Eighths (2 per beat)</option><option value="3">Triplets (3 per beat)</option><option value="4">Sixteenths (4 per beat)</option></select></div>
       <div class="f wide"><label for="stepMode">Tempo changes</label>
         <select id="stepMode"><option value="note">A little every note (smooth)</option><option value="rep">Once per repeat</option><option value="step">Once per move</option></select></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Beat &amp; breath</legend>
+      <div class="f"><label for="groove">Beat</label>
+        <select id="groove"><option value="off" selected>Off</option><option value="bossa">Bossa nova</option><option value="swing">Swing</option><option value="soul">Soul</option><option value="rock">Rock</option></select></div>
+      <div class="f"><label for="drumVol">Drum volume</label><input id="drumVol" type="range" min="0" max="1" step="0.01" value="0.6"></div>
+      <p class="hint">Swing also swings your eighth notes (long-short) to match the ride cymbal. The drums follow the tempo as it speeds up and slows down.</p>
+      <div class="f wide"><label for="space">Breathing space</label>
+        <select id="space"><option value="none" selected>None</option><option value="end">After the pattern</option><option value="both">After the pattern, and one in the middle</option></select></div>
+      <div class="f"><label for="spaceBeats">Space length</label>
+        <select id="spaceBeats"><option value="1">1 beat</option><option value="2" selected>2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></div>
+      <div class="f"><label for="varCount">Notes with different lengths</label><input id="varCount" type="number" min="0" max="32" value="0"></div>
+      <div class="f wide"><label for="lean">Lengths lean: <b id="leanV">even</b></label><input id="lean" type="range" min="-1" max="1" step="0.1" value="0"></div>
+      <p class="hint">Picks that many notes in the sequence and gives each a different length, from a quarter beat up to 4 beats held. The slider tilts the choice toward shorter or longer. The lengths stay with the sequence, so it's a rhythm you can learn; New notes rolls a new one.</p>
     </fieldset>
 
     <fieldset>
@@ -241,8 +260,23 @@ function makeNotes(){
     if(!cands.length) cands=pool;
     out.push(cands[Math.floor(Math.random()*cands.length)]);
   }
-  seq=out;
+  seq=out; makeLengths();
 }
+// varied note lengths: a fixed rhythm for the current sequence (length in beats, or null for the normal length)
+let lens=[];
+const LEN_CHOICES=[0.25,0.5,0.75,1,1.5,2,3,4];   // never more than 4 beats held
+function makeLengths(){
+  const N=seq.length, base=1/(+$("sub").value), M=clamp(+$("varCount").value||0,0,N), lean=+$("lean").value;
+  const C=LEN_CHOICES.filter(d=>Math.abs(d-base)>1e-9);
+  lens=Array(N).fill(null);
+  const order=[...Array(N).keys()]; for(let i=N-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+  for(const i of order.slice(0,M)){
+    const w=C.map(d=>Math.pow(d/base, lean*2.5)); let u=Math.random()*w.reduce((a,b)=>a+b,0), k=0;
+    while(k<C.length-1 && u>w[k]){ u-=w[k]; k++; }
+    lens[i]=C[k];
+  }
+}
+const fmtBeats=b=>({0.25:"¼",0.5:"½",0.75:"¾",1.5:"1½"}[b]||String(b))+(b>1?" beats":" beat");
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 function settings(){
@@ -253,35 +287,51 @@ function settings(){
     sub:+$("sub").value, mode:$("stepMode").value, wave:$("wave").value, len:+$("len").value,
     connect:$("connect").value, ring:+$("ring").value, glide:+$("glide").value,
     click:$("click").checked, accent:$("accent").checked,
-    after:$("after").value, countOff:+$("countOff").value
+    after:$("after").value, countOff:+$("countOff").value,
+    groove:$("groove").value, space:$("space").value, spaceBeats:+$("spaceBeats").value
   };
 }
 
-// Build the whole run as a list of events with times
+// Build the whole run as a list of events with times.
+// Everything is laid out in beats first (notes, varied lengths, breathing spaces), then each whole beat gets
+// the tempo of what's sounding at its start, so drums, clicks and notes all sit on the same grid.
 function plan(){
-  const s=settings(); const ev=[]; const N=seq.length; if(!N) return {ev, total:0, s};
-  // offsets per move
+  const s=settings(); const N=seq.length; if(!N) return {ev:[], grid:[], total:0, s};
   const offs=[];
   if(s.dir===0){ const up=s.steps; for(let i=0;i<=up;i++) offs.push(i*s.interval); for(let i=up-1;i>=0;i--) offs.push(i*s.interval); }
   else for(let i=0;i<=s.steps;i++) offs.push(i*s.interval*s.dir);
   const moves=offs.length, totalReps=moves*s.reps, totalNotes=totalReps*N;
   const tri = p => s.start + (s.peak-s.start)*(1-Math.abs(2*p-1));
-  const lead = s.countOff*60/s.start; let t=lead, k=0;
+  const lead = s.countOff*60/s.start, base=1/s.sub;
+  const mid = (s.space==="both" && N>=2) ? Math.floor(N/2) : -1;
+  const items=[]; let B=0, k=0;
   for(let mi=0;mi<moves;mi++) for(let r=0;r<s.reps;r++){
-    const startIdx=ev.length;
     for(let i=0;i<N;i++){
+      if(i===mid){ items.push({rest:true, which:"mid", B, len:s.spaceBeats, idx:-1, rep:r, move:mi, moves, off:offs[mi]}); B+=s.spaceBeats; }
       let p;
       if(s.mode==="note") p = totalNotes>1 ? k/(totalNotes-1) : 0;
       else if(s.mode==="rep") p = totalReps>1 ? (mi*s.reps+r)/(totalReps-1) : 0;
       else p = moves>1 ? mi/(moves-1) : 0;
-      const bpm=tri(p); const dur=60/bpm/s.sub;
-      const beat = s.sub>=1 ? (k % s.sub)===0 : true;
-      ev.push({t, dur, bpm, midi:seq[i]+offs[mi], idx:i, rep:r, move:mi, moves, off:offs[mi], beat, first:i===0});
-      t+=dur; k++;
+      const len=Math.min(4, lens[i]??base);
+      items.push({B, len, bpm:tri(p), midi:seq[i]+offs[mi], idx:i, rep:r, move:mi, moves, off:offs[mi], first:i===0});
+      B+=len; k++;
     }
-    for(let j=startIdx;j<ev.length;j++) ev[j].repEnd=t;
+    if(s.space!=="none"){ items.push({rest:true, which:"end", B, len:s.spaceBeats, idx:-1, rep:r, move:mi, moves, off:offs[mi]}); B+=s.spaceBeats; }
   }
-  return {ev, total:t, s, lead, counted:false};
+  for(let j=0;j<items.length;j++) if(items[j].rest) items[j].bpm=(items[j-1]||items[j+1]||{bpm:s.start}).bpm;
+  const nb=Math.max(1,Math.ceil(B-1e-9)), beatT=[lead]; let j=0;
+  for(let kb=0;kb<nb;kb++){ while(j<items.length-1 && items[j+1].B<=kb+1e-9) j++; beatT.push(beatT[kb]+60/items[j].bpm); }
+  const sw = s.groove==="swing";
+  const tAt=Bp=>{ const kb=Math.min(nb-1,Math.max(0,Math.floor(Bp+1e-9))); let f=Math.min(1,Math.max(0,Bp-kb));
+    if(sw) f = f<0.5 ? f*(4/3) : 2/3+(f-0.5)*(2/3);           // swung eighths: the "and" lands two-thirds through the beat
+    return beatT[kb]+f*(beatT[kb+1]-beatT[kb]); };
+  const ev=items.map(it=>{ const t=tAt(it.B); return {...it, t, dur:tAt(it.B+it.len)-t}; });
+  // breaths: a new one at the first note of each repeat and after each space; it lasts until the next space or the end of the repeat
+  let seg=-1; const segEnd={};
+  ev.forEach((e,i)=>{ if(e.rest) return; const pv=ev[i-1]; if(!pv||pv.rest||pv.rep!==e.rep||pv.move!==e.move) seg=i; e.breath=(seg===i); e.seg=seg; segEnd[seg]=Math.max(segEnd[seg]||0,e.t+e.dur); });
+  ev.forEach(e=>{ if(!e.rest) e.segEnd=segEnd[e.seg]; });
+  const grid=[]; for(let kb=0;kb<nb;kb++) grid.push({t:beatT[kb], kb, dur:beatT[kb+1]-beatT[kb]});
+  return {ev, grid, total:beatT[nb], s, lead, tAt, counted:false};
 }
 
 // ---------- audio ----------
@@ -400,11 +450,12 @@ function makeVoice(at, f, p, s, accent){
 
 let mono=null; // current slurred/gliding voice
 function playEvent(at, e, s){
+  if(e.rest){ mono=null; return; }
   const p=PRESETS[s.wave]||PRESETS.triangle, f=hz(e.midi), accent=s.accent&&e.first;
   if(s.connect==="slur"||s.connect==="glide"){
-    if(e.first||!mono){
+    if(e.breath||!mono){
       mono=makeVoice(at,f,p,s,accent);
-      mono.release(t0+e.repEnd); // one breath per repeat
+      mono.release(t0+e.segEnd); // one breath per phrase (a space starts a new breath)
     } else {
       mono.setFreq(at,f, s.connect==="glide" ? Math.min(0.4,e.dur*s.glide) : 0);
       if(s.connect==="slur" || p.s<0.3) mono.rearticulate(at);
@@ -415,6 +466,42 @@ function playEvent(at, e, s){
   const len = s.connect==="tie" ? e.dur+0.02 : Math.max(0.05,e.dur*s.len);
   v.release(at+Math.max(len,p.a+0.01));
 }
+// ---------- drums (synthesized), patterns in beats; swing comes from the beat grid ----------
+let noiseBuf=null;
+function noise(at,type,freq,q,peak,dec,attack=0.001){
+  if(!noiseBuf){ noiseBuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  const src=ctx.createBufferSource(), f=ctx.createBiquadFilter(), g=ctx.createGain(); src.buffer=noiseBuf; f.type=type; f.frequency.value=freq; f.Q.value=q;
+  g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(peak,at+attack); g.gain.exponentialRampToValueAtTime(0.0001,at+attack+dec);
+  src.connect(f); f.connect(g); g.connect(master); src.start(at,Math.random()*0.5); src.stop(at+attack+dec+0.05);
+}
+function tone(at,type,f0,f1,peak,dec){ const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f0,at); if(f1) o.frequency.exponentialRampToValueAtTime(f1,at+dec*0.6);
+  g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(peak,at+0.002); g.gain.exponentialRampToValueAtTime(0.0001,at+dec);
+  o.connect(g); g.connect(master); o.start(at); o.stop(at+dec+0.03); }
+const DRUM={
+  kick:(at,v)=>tone(at,"sine",120,45,0.9*v,0.3),
+  snare:(at,v)=>{ noise(at,"bandpass",1900,0.7,0.5*v,0.16); tone(at,"triangle",200,150,0.2*v,0.08); },
+  rim:(at,v)=>{ noise(at,"bandpass",3200,2,0.4*v,0.03); tone(at,"triangle",1700,1600,0.3*v,0.04); },
+  hat:(at,v)=>noise(at,"highpass",7500,0.8,0.22*v,0.045),
+  chick:(at,v)=>noise(at,"highpass",6000,0.7,0.16*v,0.035),
+  shaker:(at,v)=>noise(at,"bandpass",5200,1.2,0.14*v,0.06,0.012),
+  ride:(at,v)=>{ noise(at,"highpass",5200,0.6,0.16*v,0.45); [1,1.48,1.93].forEach(r=>tone(at,"square",520*r,520*r,0.018*v,0.5)); }
+};
+// [position in beats within the cycle, drum, velocity]
+const GROOVES={
+  rock:{len:4, hits:[[0,"kick",1],[2,"kick",.9],[2.5,"kick",.6],[1,"snare",1],[3,"snare",1],
+    ...[0,.5,1,1.5,2,2.5,3,3.5].map(p=>[p,"hat",p%1?0.55:0.9])]},
+  soul:{len:4, hits:[[0,"kick",1],[1.75,"kick",.6],[2.5,"kick",.85],[1,"snare",1],[3,"snare",1],[2.75,"snare",.18],[3.75,"snare",.15],
+    ...[0,.25,.5,.75,1,1.25,1.5,1.75,2,2.25,2.5,2.75,3,3.25,3.5,3.75].map(p=>[p,"hat",p%0.5?0.3:(p%1?0.6:0.8)])]},
+  swing:{len:4, hits:[[0,"ride",.9],[1,"ride",1],[1.5,"ride",.6],[2,"ride",.9],[3,"ride",1],[3.5,"ride",.6],[1,"chick",1],[3,"chick",1],
+    ...[0,1,2,3].map(p=>[p,"kick",0.22])]},
+  bossa:{len:8, hits:[...[0,1.5,3,5,6.5].map(p=>[p,"rim",1]),...[0,1.5,2,3.5,4,5.5,6,7.5].map(p=>[p,"kick",p%2?0.45:0.7]),
+    ...[0,.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7,7.5].map(p=>[p,"shaker",p%1?0.6:0.9])]}
+};
+function drumsForBeat(kb){
+  const g=GROOVES[P.s.groove]; if(!g) return; const dv=+$("drumVol").value; if(dv<=0) return;
+  const local=kb%g.len;
+  for(const [pos,d,v] of g.hits) if(Math.floor(pos)===local) DRUM[d](t0+P.tAt(kb+(pos-local)),v*dv);
+}
 function clickAt(at, strong){
   const o=ctx.createOscillator(), g=ctx.createGain(); o.type="square"; o.frequency.value=strong?1800:1200;
   g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(strong?0.12:0.07,at+0.002); g.gain.exponentialRampToValueAtTime(0.0001,at+0.03);
@@ -422,21 +509,26 @@ function clickAt(at, strong){
 }
 
 // ---------- scheduler ----------
-let playing=false, looping=false, P=null, t0=0, nextI=0, timer=null, raf=null;
+let playing=false, looping=false, P=null, t0=0, nextI=0, nextB=0, timer=null, raf=null;
 function schedule(){
   const ahead=ctx.currentTime+LOOKAHEAD();
   if(!P.counted){ P.counted=true; for(let c=0;c<P.s.countOff;c++) clickAt(t0+c*60/P.s.start, c===0); }
   while(nextI<P.ev.length && t0+P.ev[nextI].t<ahead){
     const e=P.ev[nextI], at=t0+e.t;
     playEvent(at,e,P.s);
-    if(P.s.click && e.beat) clickAt(at, e.first);
     nextI++;
+  }
+  while(nextB<P.grid.length && t0+P.grid[nextB].t<ahead){
+    const g=P.grid[nextB];
+    if(P.s.click) clickAt(t0+g.t, g.kb%4===0);
+    drumsForBeat(g.kb);
+    nextB++;
   }
   if(nextI>=P.ev.length){
     const end=t0+P.total;
     if(P.s.after!=="stop" && ctx.currentTime>end-LOOKAHEAD()){
       if(P.s.after==="new") makeNotes();
-      P=plan(); t0=end+0.25; nextI=0; lastKey=""; renderNotes(0,-1); drawCurve(); mono=null;
+      P=plan(); t0=end+0.25; nextI=0; nextB=0; lastKey=""; renderNotes(0,-1); drawCurve(); mono=null;
     }
     else if(P.s.after==="stop" && ctx.currentTime>end+0.1){ stop(); return; }
   }
@@ -453,25 +545,31 @@ function frame(){
 }
 let lastKey="";
 function showEvent(e, now){
-  const key=e.move+"/"+e.rep+"/"+e.idx; if(key===lastKey){ drawHead(now); return; } lastKey=key;
+  const key=e.move+"/"+e.rep+"/"+e.idx+"/"+(e.which||""); if(key===lastKey){ drawHead(now); return; } lastKey=key;
   $("bpm").firstChild.nodeValue=Math.round(e.bpm);
   $("repOut").textContent=`${e.rep+1} / ${P.s.reps}`;
   $("stepOut").textContent=`${e.move+1} / ${e.moves}`;
   $("transOut").textContent=(e.off>=0?"+":"")+e.off;
-  renderNotes(e.off, e.idx);
+  renderNotes(e.off, e.idx, e.rest?e.which:null);
   $("prog").style.width=(100*now/P.total).toFixed(1)+"%";
   drawHead(now);
 }
-function renderNotes(off=0, on=-1){
-  const box=$("notes"); box.textContent="";
-  seq.forEach((m,i)=>{ const d=document.createElement("span"); d.className="note"+(i===on?" on":""); d.textContent=nameOf(m+off); box.appendChild(d); });
+function renderNotes(off=0, on=-1, restOn=null){
+  const box=$("notes"); box.textContent=""; const sp=$("space").value, N=seq.length, mid=(sp==="both"&&N>=2)?Math.floor(N/2):-1;
+  const breath=w=>{ const d=document.createElement("span"); d.className="note breath"+(restOn===w?" on":""); d.textContent="breathe"; box.appendChild(d); };
+  seq.forEach((m,i)=>{
+    if(i===mid) breath("mid");
+    const d=document.createElement("span"); d.className="note"+(i===on?" on":""); d.textContent=nameOf(m+off);
+    if(lens[i]!=null){ const sm=document.createElement("small"); sm.textContent=fmtBeats(lens[i]); d.appendChild(sm); }
+    box.appendChild(d); });
+  if(sp!=="none" && N) breath("end");
 }
 
 async function start(){
   await ensureAudio(); keepAwake(true);
   if(!seq.length) makeNotes();
   P=plan(); if(!P.ev.length) return;
-  t0=ctx.currentTime+0.08; nextI=0; lastKey=""; playing=true;
+  t0=ctx.currentTime+0.08; nextI=0; nextB=0; lastKey=""; playing=true;
   $("play").textContent="Stop"; drawCurve(); schedule(); frame();
 }
 function stop(){
@@ -489,7 +587,12 @@ $("newNotes").addEventListener("click",()=>{ makeNotes(); if(playing){ stop(); s
 
 // regenerate notes when note settings change; recompute plan display on others
 ["count","key","scale","low","high","noRepeat","minStep","maxStep"].forEach(id=>$(id).addEventListener("change",()=>{ makeNotes(); if(playing){stop();start();} else {renderNotes(); idle();} }));
-["reps","steps","interval","dir","bpmStart","bpmPeak","sub","stepMode","wave","len","connect","ring","glide","click","accent","after","countOff"].forEach(id=>$(id).addEventListener("change",()=>{ if(playing){ stop(); start(); } else idle(); }));
+["reps","steps","interval","dir","bpmStart","bpmPeak","stepMode","wave","len","connect","ring","glide","click","accent","after","countOff","groove","space","spaceBeats"].forEach(id=>$(id).addEventListener("change",()=>{ if(playing){ stop(); start(); } else { renderNotes(); idle(); } }));
+// note lengths depend on the notes-per-beat setting, so these roll a new rhythm for the same notes
+["sub","varCount","lean"].forEach(id=>$(id).addEventListener("change",()=>{ makeLengths(); if(playing){ stop(); start(); } else { renderNotes(); idle(); } }));
+const leanLabel=()=>{ const v=+$("lean").value; $("leanV").textContent = Math.abs(v)<0.05?"even":(v<0?"shorter":"longer")+(Math.abs(v)>0.6?", strongly":""); };
+$("lean").addEventListener("input",leanLabel);
+$("count").addEventListener("change",()=>{ $("varCount").max=clamp(+$("count").value||1,1,32); });
 
 // ---------- idle readout + tempo curve ----------
 function fmtTime(s){ const m=Math.floor(s/60), r=Math.round(s%60); return m+":"+String(r).padStart(2,"0"); }
@@ -502,7 +605,7 @@ function idle(){
   $("lenOut").textContent=p.ev.length?fmtTime(p.total):"–";
   if(seq.length){
     const top=Math.max(...seq)+(s.dir===-1?0:s.steps*s.interval), bot=Math.min(...seq)-(s.dir===-1?s.steps*s.interval:0);
-    $("climbHint").textContent=`${p.ev.length} notes in all. Range ${nameOf(bot)} to ${nameOf(top)}.`;
+    $("climbHint").textContent=`${p.ev.filter(e=>!e.rest).length} notes in all. Range ${nameOf(bot)} to ${nameOf(top)}.`;
   }
   drawCurve();
 }
@@ -534,7 +637,7 @@ function drawHead(now){
 window.addEventListener("resize",()=>{ if(P) drawCurve(); });
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && playing){ keepAwake(true); if(ctx && ctx.state!=="running") ctx.resume(); } });
 
-window.addEventListener("pageshow",ev=>{ if(ev.persisted && !playing){ applyDefaults(); leapLabel(); makeNotes(); renderNotes(); idle(); } });
+window.addEventListener("pageshow",ev=>{ if(ev.persisted && !playing){ applyDefaults(); leapLabel(); leanLabel(); makeNotes(); renderNotes(); idle(); } });
 makeNotes(); renderNotes(); idle();
 })();
 </script>

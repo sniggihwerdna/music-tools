@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Music Tools">
+<meta name="theme-color" content="#23675B">
+<title>Loop Interval Trainer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one column practice instrument — transport + live readout on top, settings grouped below */
+:root{
+  --bg:#F2F4F6; --surface:#FFFFFF; --fg:#16202A; --muted:#5B6875; --line:#D6DDE4;
+  --accent:#23675B; --accent-fg:#FFFFFF; --brass:#B9812A; --chip:#E7ECF0;
+  --display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body:"Instrument Sans", "Helvetica Neue", system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0F1418; --surface:#172027; --fg:#E5EAEE; --muted:#92A0AC; --line:#2A353F;
+  --accent:#5FB3A3; --accent-fg:#0C1A17; --brass:#E2B157; --chip:#212C35; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0F1418; --surface:#172027; --fg:#E5EAEE; --muted:#92A0AC; --line:#2A353F;
+  --accent:#5FB3A3; --accent-fg:#0C1A17; --brass:#E2B157; --chip:#212C35; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:20px 48px}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,6vw,36px);line-height:1.05;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--muted);margin:4px 0 0;max-width:60ch}
+
+.transport{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:600 15px/1 var(--body);border-radius:999px;padding:13px 20px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;min-height:46px}
+button:focus-visible, input:focus-visible, select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);min-width:120px}
+button:active{transform:translateY(1px)}
+
+.live{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.readout{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline}
+.bpm{font-family:var(--mono);font-weight:600;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.bpm small{font-size:13px;color:var(--muted);font-weight:400;margin-left:4px}
+.stat{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat b{font-family:var(--mono);font-size:17px;font-variant-numeric:tabular-nums;font-weight:600}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.notes{display:flex;flex-wrap:wrap;gap:6px}
+.note{font-family:var(--mono);font-size:15px;padding:7px 10px;border-radius:8px;background:var(--chip);min-width:46px;text-align:center;font-variant-numeric:tabular-nums;transition:background .08s,color .08s}
+.note.on{background:var(--brass);color:#1A1206}
+.note small{display:block;font-size:10.5px;line-height:1.1;color:var(--muted);margin-top:2px}
+.note.on small{color:#1A1206}
+.note.breath{background:transparent;border:1.5px dashed var(--line);color:var(--muted);font-style:italic;font-family:var(--body);min-width:0}
+.note.breath.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg,#fff);font-style:normal}
+canvas{width:100%;height:84px;display:block}
+.bar{height:4px;background:var(--chip);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;background:var(--surface);min-width:0}
+legend{font-family:var(--display);font-weight:700;font-size:16px;padding:0 6px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f.wide{grid-column:1/-1}
+.f label{font-size:12.5px;color:var(--muted);font-weight:500}
+input[type=number],select{font:500 16px var(--mono);padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%;min-height:42px}
+.check{flex-direction:row;align-items:center;gap:8px;grid-column:1/-1}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
+.check label{font-size:14px;color:var(--fg)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.hint{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin:0}
+.foot{font-size:12.5px;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){ .note{transition:none} }
+</style>
+<style>
+/* loop window */
+.loopbox{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.loopbox h2{font-family:var(--display);font-size:16px;margin:0;display:flex;align-items:center;gap:8px}
+.loopRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.loopRow select{flex:1 1 220px;width:auto}
+button.small{padding:9px 14px;min-height:40px;font-size:14px}
+.loopInfo{font:500 13px var(--mono);color:var(--muted);min-height:1.2em}
+.loopInfo .warn{color:var(--brass);font-family:var(--body);display:block;margin-top:2px}
+.loopGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px}
+.loopGrid .f label b{color:var(--fg);font-family:var(--mono);font-weight:600}
+.pos{font:600 14px var(--mono);color:var(--muted)}
+.pos b{color:var(--fg)}
+.msg{font-size:13px;color:var(--muted);margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <a href="./" style="display:inline-block;margin:0 0 10px;font:600 14px system-ui,-apple-system,sans-serif;color:#23675B;text-decoration:none">&lsaquo; Vocal Exercises</a>
+
+  <header>
+    <h1>Loop Interval Trainer <span style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v1</span></h1>
+    <p class="sub">Wide-leap interval strings sung over your own drum loops. Each pattern fills 1, 2 or 3 bars of 4/4 so it sits on the groove, or crosses the bar line if you want it to. The tempo comes from the loop.</p>
+  </header>
+
+  <div class="transport">
+    <button id="play" class="primary" type="button">Play</button>
+    <button id="newNotes" type="button">New notes</button>
+  </div>
+
+  <section class="loopbox" aria-label="Loop">
+    <h2>Loop</h2>
+    <div class="loopRow">
+      <select id="loopSel" aria-label="Loop"></select>
+      <button id="loopPreview" class="small" type="button">Preview</button>
+    </div>
+    <div class="loopInfo" id="loopInfo"></div>
+    <div class="loopGrid">
+      <div class="f" id="manualBox" hidden><label for="manualBpm">Tempo (no loop)</label><input id="manualBpm" type="number" min="40" max="240" value="90"></div>
+      <div class="f loopOnly"><label for="loopBars">Bars in this loop</label><select id="loopBars"><option>1</option><option selected>2</option><option>4</option><option>8</option></select></div>
+      <div class="f loopOnly"><label for="loopMeter">Meter</label><select id="loopMeter"><option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8 (in eighths)</option></select></div>
+      <div class="f loopOnly"><label for="nudge">Nudge tempo <b id="nudgeV">0%</b></label><input id="nudge" type="range" min="-10" max="10" step="1" value="0"></div>
+      <div class="f loopOnly"><label for="lvol">Loop volume <b id="lvolV">0 dB</b></label><input id="lvol" type="range" min="-40" max="12" step="1" value="0"></div>
+      <div class="f loopOnly"><label for="eqL">Low <b id="eqLV">0</b></label><input id="eqL" type="range" min="-12" max="12" step="1" value="0"></div>
+      <div class="f loopOnly"><label for="eqM">Mid <b id="eqMV">0</b></label><input id="eqM" type="range" min="-12" max="12" step="1" value="0"></div>
+      <div class="f loopOnly"><label for="eqH">High <b id="eqHV">0</b></label><input id="eqH" type="range" min="-12" max="12" step="1" value="0"></div>
+    </div>
+    <div class="loopRow">
+      <button id="loopLoad" class="small" type="button">Load loop folder</button>
+      <button id="loopRemove" class="small loopOnly" type="button">Remove this loop</button>
+      <input id="loopFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.aif,.aiff,.caf" multiple hidden>
+    </div>
+    <p class="msg" id="loadMsg">Load loop folder: open your loops folder, tap <b>Select</b>, then <b>Select All</b>, then <b>Open</b>. Loops are kept on this device; loops it already has are skipped.</p>
+  </section>
+
+  <section class="live" aria-live="off">
+    <div class="readout">
+      <div class="bpm" id="bpm">90<small>BPM</small></div>
+      <div class="stat"><span class="label">Repeat</span><b id="repOut">–</b></div>
+      <div class="stat"><span class="label">Step</span><b id="stepOut">–</b></div>
+      <div class="stat"><span class="label">Transposed</span><b id="transOut">+0</b></div>
+      <div class="stat"><span class="label">Length</span><b id="lenOut">–</b></div>
+    </div>
+    <div class="notes" id="notes"></div>
+    <div class="pos" id="pos">&nbsp;</div>
+    <div class="bar"><i id="prog"></i></div>
+  </section>
+
+  <form id="opts" autocomplete="off">
+    <fieldset>
+      <legend>Pattern</legend>
+      <div class="f"><label for="patLen">Pattern length</label>
+        <select id="patLen"><option value="4">4 beats (1 bar)</option><option value="8" selected>8 beats (2 bars)</option><option value="12">12 beats (3 bars)</option></select></div>
+      <div class="f"><label for="sub">Notes are</label>
+        <select id="sub"><option value="0.5">Half notes</option><option value="1" selected>Quarter notes</option><option value="2">Eighth notes</option><option value="3">Eighth-note triplets</option><option value="4">Sixteenth notes</option></select></div>
+      <div class="f check"><input id="cross" type="checkbox"><label for="cross">Cross the bar line (advanced): allow lengths like 3, 5, 7 or 11 beats</label></div>
+      <div class="f"><label for="varCount">Notes with different lengths</label><input id="varCount" type="number" min="0" max="32" value="0"></div>
+      <div class="f"><label for="lean">Lengths lean: <b id="leanV">even</b></label><input id="lean" type="range" min="-1" max="1" step="0.1" value="0"></div>
+      <div class="f"><label for="space">Breathing space</label>
+        <select id="space"><option value="none">None</option><option value="end" selected>At the end</option><option value="both">End + middle</option></select></div>
+      <div class="f"><label for="spaceBeats">Space length</label>
+        <select id="spaceBeats"><option value="0.5">½ beat</option><option value="1">1 beat</option><option value="2" selected>2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></div>
+      <p class="hint" id="patHint"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Notes</legend>
+      <div class="f"><label for="count">Notes in sequence</label><input id="count" type="number" min="1" max="32" value="5"></div>
+      <div class="f"><label for="key">Key</label><select id="key"></select></div>
+      <div class="f wide"><label for="scale">Scale</label><select id="scale"></select></div>
+      <div class="f"><label for="low">Lowest note</label><select id="low"></select></div>
+      <div class="f"><label for="high">Highest note</label><select id="high"></select></div>
+      <div class="f"><label for="minStep">Smallest step</label>
+        <select id="minStep"><option value="1">Half step</option><option value="2">Whole step</option><option value="3">Minor 3rd</option><option value="4">Major 3rd</option><option value="5" selected>4th</option><option value="6">Tritone</option><option value="7">5th</option><option value="8">Minor 6th</option><option value="9">Major 6th</option></select></div>
+      <div class="f"><label for="maxStep">Largest step</label>
+        <select id="maxStep"><option value="7">5th</option><option value="9">Major 6th</option><option value="11">Major 7th</option><option value="12" selected>Octave</option><option value="14">9th</option><option value="16">10th</option><option value="19">12th</option><option value="24">Two octaves</option></select></div>
+      <div class="f check"><input id="noRepeat" type="checkbox" checked><label for="noRepeat">Don't jump straight back to the note before</label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Climb</legend>
+      <div class="f"><label for="reps">Plays before moving</label><input id="reps" type="number" min="1" max="64" value="4"></div>
+      <div class="f"><label for="steps">Times to move</label><input id="steps" type="number" min="0" max="48" value="11"></div>
+      <div class="f wide"><label for="interval">Move by</label><select id="interval"></select></div>
+      <div class="f wide"><label for="dir">Direction</label>
+        <select id="dir"><option value="1">Up</option><option value="-1">Down</option><option value="0" selected>Up, then back down</option></select></div>
+      <div class="f wide"><label for="after">When it finishes</label>
+        <select id="after"><option value="new" selected>A new random string, straight on</option><option value="same">The same notes again</option><option value="stop">Stop</option></select></div>
+      <div class="f wide"><label for="countOff">Before the notes start</label>
+        <select id="countOff"><option value="0">Start right away</option><option value="1" selected>1 bar of the loop</option><option value="2">2 bars of the loop</option></select></div>
+      <p class="hint" id="climbHint"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Sound</legend>
+      <div class="f wide"><label for="wave">Tone</label>
+        <select id="wave">
+          <optgroup label="For singing along"><option value="steady" selected>Steady reference (best for matching your voice)</option></optgroup>
+          <optgroup label="Sustained"><option value="strings">Strings</option><option value="horn">Horn</option><option value="clarinet">Clarinet</option><option value="flute">Flute</option><option value="organ">Organ</option><option value="pad">Warm pad</option></optgroup>
+          <optgroup label="Struck and plucked"><option value="epiano">Electric piano</option><option value="marimba">Marimba</option><option value="bell">Bell</option><option value="pluck">Plucked string</option></optgroup>
+          <optgroup label="Basic waves"><option value="triangle">Soft (triangle)</option><option value="sine">Pure (sine)</option><option value="sawtooth">Bright (saw)</option><option value="square">Reedy (square)</option></optgroup>
+        </select></div>
+      <div class="f wide"><label for="connect">Connect notes</label>
+        <select id="connect"><option value="sep">Separate (use note length)</option><option value="tie">Connected, each note re-struck</option><option value="slur" selected>Slurred, one breath per phrase</option><option value="glide">Gliding between notes</option></select></div>
+      <div class="f"><label for="len">Note length</label>
+        <select id="len"><option value="1">Full</option><option value="0.85">Legato</option><option value="0.65" selected>Normal</option><option value="0.35">Staccato</option></select></div>
+      <div class="f"><label for="ring">Ring after release</label>
+        <select id="ring"><option value="0.5">Short</option><option value="1" selected>Normal</option><option value="2.5">Long</option><option value="5">Very long</option></select></div>
+      <div class="f wide"><label for="glide">Glide speed</label>
+        <select id="glide"><option value="0.15">Quick</option><option value="0.35" selected>Medium</option><option value="0.7">Slow</option></select></div>
+      <div class="f"><label for="vol">Note volume</label><input id="vol" type="range" min="0" max="1" step="0.01" value="0.7"></div>
+      <div class="f check"><input id="click" type="checkbox"><label for="click">Click on each beat</label></div>
+      <div class="f check"><input id="accent" type="checkbox" checked><label for="accent">Accent the first note of each repeat</label></div>
+    </fieldset>
+  </form>
+
+  <p class="foot">No sound on an iPhone? Turn the volume up and tap Play again. Your loops stay on this device (they're never uploaded); after changing devices, tap Load loop folder once.</p>
+</div>
+
+<script>
+(() => {
+const LOOKAHEAD=()=>document.hidden?8:0.2;
+let wakeLock=null;
+async function keepAwake(on){ try{
+  if(on && "wakeLock" in navigator && !wakeLock){ wakeLock=await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release",()=>{ wakeLock=null; }); }
+  else if(!on && wakeLock){ await wakeLock.release(); wakeLock=null; }
+}catch(e){} }
+
+const $ = id => document.getElementById(id);
+const SHARP = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+const FLAT  = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+const FLAT_KEYS = new Set([5,10,3,8,1,6]); // F Bb Eb Ab Db Gb
+const SCALES = {
+  "Chromatic":[0,1,2,3,4,5,6,7,8,9,10,11], "Major":[0,2,4,5,7,9,11], "Natural minor":[0,2,3,5,7,8,10],
+  "Harmonic minor":[0,2,3,5,7,8,11], "Dorian":[0,2,3,5,7,9,10], "Mixolydian":[0,2,4,5,7,9,10],
+  "Major pentatonic":[0,2,4,7,9], "Minor pentatonic":[0,3,5,7,10], "Blues":[0,3,5,6,7,10],
+  "Whole tone":[0,2,4,6,8,10], "Diminished (half-whole)":[0,1,3,4,6,7,9,10]
+};
+const INTERVALS = [["Minor 2nd (half step)",1],["Major 2nd (whole step)",2],["Minor 3rd",3],["Major 3rd",4],["Perfect 4th",5],["Tritone",6],["Perfect 5th",7],["Minor 6th",8],["Major 6th",9],["Minor 7th",10],["Major 7th",11],["Octave",12]];
+
+// fill selects
+SHARP.forEach((n,i)=>$("key").add(new Option(i===0?"C":`${SHARP[i]}${SHARP[i]!==FLAT[i]?" / "+FLAT[i]:""}`, i)));
+Object.keys(SCALES).forEach(s=>$("scale").add(new Option(s,s)));
+INTERVALS.forEach(([n,v])=>$("interval").add(new Option(n,v)));
+for(let m=36;m<=96;m++){ const nm=SHARP[m%12]+(Math.floor(m/12)-1); $("low").add(new Option(nm,m)); $("high").add(new Option(nm,m)); }
+// Always open on this version's defaults, not settings a browser restored from an older visit
+function applyDefaults(){
+  try{ $("opts").reset(); }catch(e){}
+  $("scale").value="Chromatic"; $("interval").value="1"; $("key").value="0";
+  $("low").value="45"; $("high").value="69";
+}
+applyDefaults();
+const INAMES=["","half step","whole step","minor 3rd","major 3rd","4th","tritone","5th","minor 6th","major 6th","minor 7th","major 7th","octave"];
+function leapLabel(){}
+
+const nameOf = m => { const k=+$("key").value; const t=FLAT_KEYS.has(k)?FLAT:SHARP; return t[((m%12)+12)%12]+(Math.floor(m/12)-1); };
+
+let seq=[];
+// wide leaps: every step between the smallest and largest chosen interval; the whole string within two octaves
+const MAX_SPAN=24;
+function makeNotes(){
+  let lo=+$("low").value, hi=+$("high").value; if(lo>hi)[lo,hi]=[hi,lo];
+  const key=+$("key").value, sc=SCALES[$("scale").value];
+  const pool=[]; for(let m=lo;m<=hi;m++) if(sc.includes(((m-key)%12+12)%12)) pool.push(m);
+  const n=clamp(+$("count").value||1,1,32); const out=[];
+  if(!pool.length){ seq=[]; return; }
+  let mi=+$("minStep").value, ma=+$("maxStep").value; if(mi>ma)[mi,ma]=[ma,mi];
+  out.push(pool[Math.floor(Math.random()*pool.length)]);
+  for(let i=1;i<n;i++){
+    const prev=out[i-1], mn=Math.min(...out), mx=Math.max(...out);
+    const span=m=>Math.max(mx,m)-Math.min(mn,m);
+    let cands=pool.filter(m=>{ const d=Math.abs(m-prev); return d>=mi && d<=ma && span(m)<=MAX_SPAN; });
+    if($("noRepeat").checked && i>1) { const fresh=cands.filter(m=>m!==out[i-2]); if(fresh.length) cands=fresh; } // avoid bouncing straight back
+    if(!cands.length) cands=pool.filter(m=>Math.abs(m-prev)>=mi && span(m)<=MAX_SPAN);
+    if(!cands.length) cands=pool.filter(m=>m!==prev);
+    if(!cands.length) cands=pool;
+    out.push(cands[Math.floor(Math.random()*cands.length)]);
+  }
+  seq=out; makeLengths();
+}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+// ---------- pattern rhythm: notes, varied lengths, breathing spaces and any leftover rest add up to the pattern length ----------
+let lens=[], isVar=[], baseLen=1, fillRest=0, spaceUsed=2, fitNote="";
+const LEN_CHOICES=[0.25,0.5,0.75,1,1.5,2,3,4];     // never more than 4 beats held
+const BASES=[2,1,0.5,1/3,0.25];
+const fmtBeats=b=>{ const r=Math.round(b*12)/12; const m={0.25:"¼",0.5:"½",0.75:"¾",1.5:"1½",2.5:"2½",3.5:"3½"}; const t=m[r]??(Math.abs(r-1/3)<1e-6?"⅓":Math.abs(r-2/3)<1e-6?"⅔":String(+r.toFixed(2))); return t+(r>1?" beats":" beat"); };
+const patLen=()=>+$("patLen").value;
+function spaceInfo(){ const sp=$("space").value, N=seq.length, n=sp==="none"?0:(sp==="both"&&N>=2?2:1); return {sp,n,mid:(sp==="both"&&N>=2)?Math.floor(N/2):-1}; }
+function makeLengths(){
+  const N=seq.length; fitNote=""; if(!N){ lens=[]; isVar=[]; fillRest=0; return; }
+  const L=patLen(), S=spaceInfo(); let sb=+$("spaceBeats").value;
+  while(S.n && L-S.n*sb < N*0.25 && sb>0.5){ sb-=0.5; fitNote="Shortened the breathing space to fit. "; }
+  spaceUsed=sb; const T=Math.max(0.25, L-S.n*sb);
+  let base=1/(+$("sub").value);
+  if(N*base>T+1e-9){ const fit=BASES.find(b=>N*b<=T+1e-9); base=fit??T/N; fitNote+=`Shortened the notes so ${N} fit in ${L} beats. `; }
+  baseLen=base; lens=Array(N).fill(base); isVar=Array(N).fill(false);
+  const M=clamp(+$("varCount").value||0,0,N), lean=+$("lean").value;
+  const order=[...Array(N).keys()]; for(let i=N-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+  for(const i of order.slice(0,M)){
+    const others=lens.reduce((a,b)=>a+b,0)-lens[i];
+    const C=LEN_CHOICES.filter(d=>Math.abs(d-base)>1e-9 && others+d<=T+1e-9);
+    if(!C.length) continue;
+    const w=C.map(d=>Math.pow(d/base,lean*2.5)); let u=Math.random()*w.reduce((a,b)=>a+b,0), k=0;
+    while(k<C.length-1 && u>w[k]){ u-=w[k]; k++; }
+    lens[i]=C[k]; isVar[i]=true;
+  }
+  fillRest=Math.max(0, T-lens.reduce((a,b)=>a+b,0)); if(fillRest<1e-6) fillRest=0;
+}
+
+// ---------- loops: kept on this device (IndexedDB) ----------
+const DB_NAME="loop-interval-trainer", STORE="loops";
+function db(){ return new Promise((res,rej)=>{ const r=indexedDB.open(DB_NAME,1); r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:"id"}); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function dbAll(){ const d=await db(); return new Promise((res,rej)=>{ const q=d.transaction(STORE).objectStore(STORE).getAll(); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+async function dbPut(o){ const d=await db(); return new Promise((res,rej)=>{ const t=d.transaction(STORE,"readwrite"); t.objectStore(STORE).put(o); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }); }
+async function dbDel(id){ const d=await db(); return new Promise((res,rej)=>{ const t=d.transaction(STORE,"readwrite"); t.objectStore(STORE).delete(id); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }); }
+let loops=[]; const decoded={};   // id -> processed AudioBuffer
+function niceTitle(file){
+  let n=file.replace(/\.(mp3|m4a|wav|aiff?|caf)$/i,"");
+  const v=(n.match(/#\.?(\d+)/)||[])[1]; n=n.replace(/\.m4a/i,"").replace(/#\.?\d+$/,"");
+  n=n.replace(/^\d{1,3}\s+/,"").replace(/-drums-.*$/i,"").replace(/[-_]+$/,"").trim()||"Loop";
+  return n+(v?" #"+v:"");
+}
+function parseName(file){
+  const bpm=+((file.match(/(\d+(?:\.\d+)?)\s*bpm/i)||[])[1]||0)||null;
+  const meter=/6[-\/ ]8|six[ -]eight/i.test(file)?6:/\b3[-\/]4\b|waltz/i.test(file)?3:4;
+  return {bpm,meter};
+}
+function chooseBars(len,meter,nameBpm){
+  const opts=[1,2,4,8].map(b=>({b,t:b*meter*60/len}));
+  if(nameBpm){ const best=opts.reduce((a,o)=>Math.abs(Math.log(o.t/nameBpm))<Math.abs(Math.log(a.t/nameBpm))?o:a); return best.b; }
+  const ok=opts.filter(o=>o.t>=70&&o.t<=160); if(ok.find(o=>o.b===2)) return 2; if(ok.length) return ok[0].b;
+  return opts.reduce((a,o)=>Math.abs(o.t-100)<Math.abs(a.t-100)?o:a).b;
+}
+// trim digital silence, check the first hit, and work out tempo from the length
+function analyze(buf,file){
+  const ch=buf.numberOfChannels, n=buf.length, sr=buf.sampleRate, x=new Float32Array(n);
+  for(let c=0;c<ch;c++){ const d=buf.getChannelData(c); for(let i=0;i<n;i++) x[i]+=d[i]/ch; }
+  const dur=n/sr; if(dur<0.4) return {skip:"too short (it's nearly empty)"}; if(dur>30) return {skip:"longer than 30 seconds; trim it to a 1, 2 or 4-bar loop first"};
+  let peak=0; for(let i=0;i<n;i++) peak=Math.max(peak,Math.abs(x[i]));
+  const th=peak*Math.pow(10,-50/20); let s=0; while(s<n&&Math.abs(x[s])<th) s++; let e=n-1; while(e>s&&Math.abs(x[e])<peak*Math.pow(10,-60/20)) e--;
+  let start=s/sr<0.08?s/sr:0, end=(n-1-e)/sr>0.02?(e+1)/sr:dur;
+  const win=Math.round(sr*0.01), rms=[]; for(let i=Math.floor(start*sr);i+win<=Math.floor(end*sr);i+=win){ let a=0; for(let j=0;j<win;j++) a+=x[i+j]*x[i+j]; rms.push(Math.sqrt(a/win)); }
+  const mx=Math.max(...rms); const firstHit=rms.findIndex(v=>v>mx*0.3)*0.01;
+  const len=end-start, {bpm:nameBpm,meter}=parseName(file), bars=chooseBars(len,meter,nameBpm), bpm=bars*meter*60/len;
+  const warn=[];
+  if(nameBpm && Math.abs(Math.log(bpm/nameBpm))>0.06) warn.push(`Works out to ${bpm.toFixed(1)} BPM but the name says ${nameBpm}; the cut may not be exactly ${bars} bar${bars>1?"s":""}.`);
+  if(firstHit>0.08) warn.push(`The first drum hit is ${firstHit.toFixed(2)} s in, so beat 1 may not be at the start.`);
+  return {start,end,len,bars,meter,nameBpm,warn};
+}
+function processed(rec,raw){   // the loop region with tiny fades so the seam doesn't click
+  const sr=raw.sampleRate, a=Math.floor(rec.start*sr), b=Math.min(raw.length,Math.ceil(rec.end*sr)), n=b-a;
+  const out=ctx.createBuffer(raw.numberOfChannels,n,sr), fi=Math.round(sr*0.003), fo=Math.round(sr*0.008);
+  for(let c=0;c<raw.numberOfChannels;c++){ const src=raw.getChannelData(c).subarray(a,b), d=out.getChannelData(c); d.set(src);
+    for(let i=0;i<fi&&i<n;i++) d[i]*=i/fi; for(let i=0;i<fo&&i<n;i++) d[n-1-i]*=i/fo; }
+  return out;
+}
+async function loadLoop(rec){
+  if(decoded[rec.id]) return decoded[rec.id];
+  await ensureAudio(); const raw=await ctx.decodeAudioData(rec.data.slice(0)); return decoded[rec.id]=processed(rec,raw);
+}
+const cur=()=>loops.find(l=>l.id===$("loopSel").value)||null;
+function loopBpm(rec){ return rec.bars*rec.meter*60/rec.len*(1+(+$("nudge").value)/100); }
+function fillLoopSel(keep){
+  const sel=$("loopSel"), was=keep??sel.value; sel.textContent="";
+  sel.add(new Option(loops.length?"No loop (clicks only)":"No loops yet (clicks only)","none"));
+  loops.slice().sort((a,b)=>a.title.localeCompare(b.title)).forEach(l=>sel.add(new Option(`${l.title} · ${Math.round(l.bars*l.meter*60/l.len)} BPM`,l.id)));
+  sel.value=[...sel.options].some(o=>o.value===was)?was:(loops[0]?sel.options[1].value:"none");
+  showLoop();
+}
+function showLoop(){
+  const l=cur(); document.querySelectorAll(".loopOnly").forEach(e=>e.hidden=!l); $("manualBox").hidden=!!l;
+  if(!l){ $("loopInfo").textContent=loops.length?"":"Load your loops folder to start."; idle(); return; }
+  $("loopBars").value=String(l.bars); $("loopMeter").value=String(l.meter);
+  const meterTxt=l.meter===6?"6/8":l.meter+"/4", bpm=loopBpm(l);
+  $("loopInfo").innerHTML=`${bpm.toFixed(1)} BPM · ${l.bars} bar${l.bars>1?"s":""} of ${meterTxt} · ${l.len.toFixed(2)} s`+(l.nameBpm?` · name says ${l.nameBpm}`:"")+l.warn.map(w=>`<span class="warn">${w}</span>`).join("");
+  idle();
+}
+async function importFiles(files){
+  const msg=$("loadMsg"); let added=0, skipped=[], dup=0, firstNew=null; msg.textContent="Loading loops…";
+  try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
+  await ensureAudio();
+  for(const f of files){
+    const id=f.name+"|"+f.size; if(loops.some(l=>l.id===id)){ dup++; continue; }
+    try{
+      const data=await f.arrayBuffer(); const raw=await ctx.decodeAudioData(data.slice(0)); const a=analyze(raw,f.name);
+      if(a.skip){ skipped.push(`${niceTitle(f.name)}: ${a.skip}`); continue; }
+      const rec={id,file:f.name,title:niceTitle(f.name),data,...a,warn:a.warn}; await dbPut(rec); loops.push(rec); decoded[id]=processed(rec,raw); added++; firstNew=firstNew||id;
+    }catch(e){ skipped.push(`${niceTitle(f.name)}: couldn't be read`); }
+  }
+  fillLoopSel($("loopSel").value==="none"&&firstNew?firstNew:undefined);
+  msg.innerHTML=`Added ${added} loop${added===1?"":"s"}`+(dup?`, ${dup} already here`:"")+"."+(skipped.length?`<br>Skipped: ${skipped.join("; ")}.`:"");
+}
+$("loopLoad").addEventListener("click",()=>$("loopFile").click());
+$("loopFile").addEventListener("change",e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length) importFiles(fs); });
+$("loopRemove").addEventListener("click",async()=>{ const l=cur(); if(!l) return; if(playing) stop(); await dbDel(l.id); loops=loops.filter(x=>x!==l); delete decoded[l.id]; fillLoopSel("none"); $("loadMsg").textContent=`Removed ${l.title}.`; });
+$("loopSel").addEventListener("change",()=>{ stopPreview(); if(playing){ stop(); } showLoop(); });
+["loopBars","loopMeter"].forEach(id=>$(id).addEventListener("change",async()=>{ const l=cur(); if(!l) return; l.bars=+$("loopBars").value; l.meter=+$("loopMeter").value; l.warn=l.warn.filter(w=>!/Works out to/.test(w)); await dbPut(l); if(playing) stop(); fillLoopSel(l.id); }));
+// loop sound: volume and a simple 3-band EQ
+let loopChain=null;
+function makeLoopChain(){
+  const lo=ctx.createBiquadFilter(), mid=ctx.createBiquadFilter(), hi=ctx.createBiquadFilter(), g=ctx.createGain();
+  lo.type="lowshelf"; lo.frequency.value=150; mid.type="peaking"; mid.frequency.value=1000; mid.Q.value=0.9; hi.type="highshelf"; hi.frequency.value=5000;
+  lo.connect(mid); mid.connect(hi); hi.connect(g); g.connect(master); loopChain={lo,mid,hi,g}; applyLoopSound(); return lo;
+}
+function applyLoopSound(){
+  const db=+$("lvol").value; $("lvolV").textContent=db<=-40?"off":(db>0?"+":"")+db+" dB";
+  [["eqL","lo"],["eqM","mid"],["eqH","hi"]].forEach(([id])=>{ const v=+$(id).value; $(id+"V").textContent=(v>0?"+":"")+v; });
+  if(!loopChain) return; const t=ctx.currentTime;
+  loopChain.g.gain.setTargetAtTime(db<=-40?0:Math.pow(10,db/20),t,0.02);
+  loopChain.lo.gain.setTargetAtTime(+$("eqL").value,t,0.02); loopChain.mid.gain.setTargetAtTime(+$("eqM").value,t,0.02); loopChain.hi.gain.setTargetAtTime(+$("eqH").value,t,0.02);
+}
+["lvol","eqL","eqM","eqH"].forEach(id=>$(id).addEventListener("input",applyLoopSound));
+$("nudge").addEventListener("input",()=>{ const v=+$("nudge").value; $("nudgeV").textContent=(v>0?"+":"")+v+"%"; });
+$("nudge").addEventListener("change",()=>{ if(playing){ stop(); start(); } else showLoop(); });
+let preview=null;
+function stopPreview(){ if(preview){ try{ preview.stop(); }catch(e){} preview=null; } $("loopPreview").textContent="Preview"; }
+$("loopPreview").addEventListener("click",async()=>{ if(preview){ stopPreview(); return; } const l=cur(); if(!l) return; if(playing) stop();
+  const b=await loadLoop(l); preview=ctx.createBufferSource(); preview.buffer=b; preview.loop=true; preview.playbackRate.value=1+(+$("nudge").value)/100; preview.connect(makeLoopChain()); preview.start(); $("loopPreview").textContent="Stop preview"; });
+
+let ctx=null, master=null, unlockedEl=null, comp=null;
+function silentWavURL(){ // 0.5s of silence, used to switch iOS into playback mode
+  const sr=8000, n=4000, b=new ArrayBuffer(44+n*2), v=new DataView(b);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:"audio/wav"}));
+}
+async function ensureAudio(){
+  try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}
+  if(!unlockedEl){ try{ unlockedEl=new Audio(silentWavURL()); unlockedEl.loop=true; unlockedEl.setAttribute("playsinline",""); await unlockedEl.play(); }catch(e){} }
+  else { try{ await unlockedEl.play(); }catch(e){} }
+  if(!ctx){
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain(); master.gain.value=+$("vol").value;
+    comp=ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+  }
+  if(ctx.state!=="running") await ctx.resume();
+}
+$("vol").addEventListener("input",()=>{ if(master) master.gain.setTargetAtTime(+$("vol").value, ctx.currentTime, .02); });
+
+// Timbre presets. osc: list of oscillators {w: wave or harmonic array, det: cents, lvl}
+// a/d/s/r = envelope (seconds, sustain 0-1); cut = lowpass as multiple of pitch; fenv = filter opens to cut*fenv at attack then settles
+// fm = {ratio, index, decay}; vib = [rate Hz, depth cents]
+const PRESETS = {
+  steady:{osc:[{w:[0,1,.62,.42,.3,.22,.16,.12,.09,.07,.05]}], a:.025,d:.15,s:.9,r:.1, cut:9, peak:.2},
+  strings:{osc:[{w:"sawtooth",det:-7},{w:"sawtooth",det:7},{w:"sawtooth",det:0,lvl:.6}], a:.12,d:.3,s:.85,r:.35, cut:3.5, peak:.11, vib:[5.2,7]},
+  horn:{osc:[{w:"sawtooth"},{w:[0,1,.55,.3,.15,.08],det:3,lvl:.7}], a:.07,d:.25,s:.8,r:.18, cut:2.2, fenv:1.8, peak:.16, vib:[4.8,3]},
+  clarinet:{osc:[{w:[0,1,0,.55,0,.32,0,.2,0,.12,0,.07]}], a:.04,d:.2,s:.85,r:.12, cut:6, peak:.24, vib:[5,2]},
+  flute:{osc:[{w:[0,1,.18,.06,.02]}], a:.07,d:.2,s:.8,r:.14, cut:10, peak:.3, vib:[5.5,9]},
+  organ:{osc:[{w:[0,1,.8,.5,.35,0,.25,0,.2]}], a:.012,d:.05,s:1,r:.06, cut:12, peak:.18},
+  pad:{osc:[{w:"triangle",det:-10},{w:"triangle",det:10},{w:"sine",det:-1200,lvl:.5}], a:.45,d:.6,s:.9,r:1, cut:5, peak:.2, vib:[0.3,6]},
+  epiano:{osc:[{w:"sine"}], fm:{ratio:1,index:2.2,decay:.6}, a:.004,d:1.1,s:.22,r:.35, cut:20, peak:.32},
+  marimba:{osc:[{w:"sine"}], fm:{ratio:4,index:1.3,decay:.08}, a:.002,d:.45,s:0,r:.25, cut:20, peak:.42},
+  bell:{osc:[{w:"sine"}], fm:{ratio:3.5,index:3.5,decay:.9}, a:.002,d:1.8,s:0,r:1.4, cut:20, peak:.26},
+  pluck:{osc:[{w:"sawtooth"}], a:.002,d:.5,s:0,r:.3, cut:1.4, fenv:7, fdecay:.18, peak:.22},
+  triangle:{osc:[{w:"triangle"}], a:.008,d:.12,s:.6,r:.08, cut:6, peak:.32},
+  sine:{osc:[{w:"sine"}], a:.008,d:.12,s:.7,r:.08, cut:20, peak:.34},
+  sawtooth:{osc:[{w:"sawtooth"}], a:.008,d:.12,s:.6,r:.08, cut:6, peak:.15},
+  square:{osc:[{w:"square"}], a:.008,d:.12,s:.6,r:.08, cut:5, peak:.13}
+};
+const waveCache={};
+function waveFor(w){
+  if(typeof w==="string") return null;
+  const key=w.join(","); if(waveCache[key]) return waveCache[key];
+  const real=new Float32Array(w.length), imag=Float32Array.from(w);
+  return waveCache[key]=ctx.createPeriodicWave(real,imag);
+}
+const live=new Set(); // every sounding voice, so Stop can silence them
+const hz=m=>440*Math.pow(2,(m-69)/12);
+
+// tracking high-pass: removes rumble below each note (cutoff follows the note's pitch)
+function trackHP(f,dest,C,fp){ const a=C.createBiquadFilter(), b=C.createBiquadFilter(); a.type=b.type="highpass"; a.Q.value=0.54; b.Q.value=1.31;
+  const c=Math.max(20,f*0.7); a.frequency.value=c; b.frequency.value=c; a.connect(b); b.connect(dest);
+  if(fp){ fp.push({param:a.frequency,mult:0.7},{param:b.frequency,mult:0.7}); } return a; }
+// One voice. Can change pitch while sounding (for slurs and glides).
+function makeVoice(at, f, p, s, accent){
+  const out=ctx.createGain(), env=ctx.createGain(), lp=ctx.createBiquadFilter();
+  lp.type="lowpass"; lp.Q.value=.7;
+  const freqParams=[]; const nodes=[];
+  let vibGain=null;
+  if(p.vib){ const lfo=ctx.createOscillator(); lfo.frequency.value=p.vib[0]; vibGain=ctx.createGain(); vibGain.gain.value=p.vib[1]; lfo.connect(vibGain); nodes.push(lfo); }
+  for(const o of p.osc){
+    const osc=ctx.createOscillator(); const pw=waveFor(o.w);
+    if(pw) osc.setPeriodicWave(pw); else osc.type=o.w;
+    osc.frequency.setValueAtTime(f,at); if(o.det) osc.detune.value=o.det;
+    if(vibGain) vibGain.connect(osc.detune);
+    const g=ctx.createGain(); g.gain.value=o.lvl??1; osc.connect(g); g.connect(lp);
+    freqParams.push({param:osc.frequency, mult:1}); nodes.push(osc);
+    if(p.fm){
+      const mod=ctx.createOscillator(), mg=ctx.createGain();
+      mod.frequency.setValueAtTime(f*p.fm.ratio,at);
+      mg.gain.setValueAtTime(f*p.fm.index,at); mg.gain.setTargetAtTime(f*p.fm.index*0.12,at+0.005,p.fm.decay/3);
+      mod.connect(mg); mg.connect(osc.frequency);
+      freqParams.push({param:mod.frequency, mult:p.fm.ratio}); nodes.push(mod);
+    }
+  }
+  // filter: follows pitch, optional opening sweep
+  const cutAt=fr=>Math.min(16000,fr*p.cut);
+  if(p.fenv){ lp.frequency.setValueAtTime(Math.min(16000,f*p.cut*p.fenv),at); lp.frequency.setTargetAtTime(cutAt(f),at+0.01,(p.fdecay||.15)); }
+  else lp.frequency.setValueAtTime(cutAt(f),at);
+  // amplitude envelope
+  const pk=p.peak*(accent?1.3:1);
+  env.gain.setValueAtTime(0.0001,at); env.gain.linearRampToValueAtTime(pk,at+p.a);
+  env.gain.setTargetAtTime(Math.max(0.0001,pk*p.s),at+p.a,p.d/3);
+  lp.connect(env); env.connect(out); out.connect(trackHP(f,master,ctx,freqParams));
+  nodes.forEach(n=>n.start(at));
+  let lastF=f;
+  const v={
+    end:Infinity,
+    setFreq(t,fr,glide){
+      for(const {param,mult} of freqParams){
+        if(glide>0){ param.setValueAtTime(lastF*mult,t); param.exponentialRampToValueAtTime(fr*mult,t+glide); }
+        else param.setValueAtTime(fr*mult,t);
+      }
+      if(!p.fenv){ if(glide>0){ lp.frequency.setValueAtTime(cutAt(lastF),t); lp.frequency.exponentialRampToValueAtTime(cutAt(fr),t+glide);} else lp.frequency.setValueAtTime(cutAt(fr),t); }
+      lastF=fr;
+    },
+    rearticulate(t){ // small push for a slurred note so it reads as a new note without a gap
+      const sus=Math.max(0.0001,pk*Math.max(p.s,.35));
+      env.gain.setTargetAtTime(sus*1.12,t,0.01); env.gain.setTargetAtTime(sus,t+0.03,0.05);
+    },
+    release(t){
+      const r=p.r*s.ring;
+      env.gain.setTargetAtTime(0.0001,t,r/3);
+      const stopAt=t+r*1.6+0.05; nodes.forEach(n=>{try{n.stop(stopAt)}catch(e){}});
+      v.end=stopAt; setTimeout(()=>live.delete(v),Math.max(0,(stopAt-ctx.currentTime)*1000)+100);
+    },
+    kill(t){ out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value,t); out.gain.linearRampToValueAtTime(0,t+0.03); nodes.forEach(n=>{try{n.stop(t+0.05)}catch(e){}}); live.delete(v); }
+  };
+  live.add(v); return v;
+}
+
+let mono=null; // current slurred/gliding voice
+function playEvent(at, e, s){
+  if(e.rest){ mono=null; return; }
+  const p=PRESETS[s.wave]||PRESETS.triangle, f=hz(e.midi), accent=s.accent&&e.first;
+  if(s.connect==="slur"||s.connect==="glide"){
+    if(e.breath||!mono){
+      mono=makeVoice(at,f,p,s,accent);
+      mono.release(t0+e.segEnd); // one breath per phrase (a space starts a new breath)
+    } else {
+      mono.setFreq(at,f, s.connect==="glide" ? Math.min(0.4,e.dur*s.glide) : 0);
+      if(s.connect==="slur" || p.s<0.3) mono.rearticulate(at);
+    }
+    return;
+  }
+  const v=makeVoice(at,f,p,s,accent);
+  const len = s.connect==="tie" ? e.dur+0.02 : Math.max(0.05,e.dur*s.len);
+  v.release(at+Math.max(len,p.a+0.01));
+}
+
+function clickAt(at, strong){
+  const o=ctx.createOscillator(), g=ctx.createGain(); o.type="square"; o.frequency.value=strong?1800:1200;
+  g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(strong?0.12:0.07,at+0.002); g.gain.exponentialRampToValueAtTime(0.0001,at+0.03);
+  o.connect(g); g.connect(master); o.start(at); o.stop(at+0.04);
+}
+
+
+
+// ---------- plan: everything in beats on the loop's grid ----------
+function settings(){
+  const l=cur();
+  return {
+    reps:clamp(+$("reps").value||1,1,64), steps:clamp(+$("steps").value||0,0,48),
+    interval:+$("interval").value, dir:+$("dir").value,
+    bpm: l?loopBpm(l):clamp(+$("manualBpm").value||90,40,240), barBeats: l?l.meter:4, loopBars: l?l.bars:1,
+    wave:$("wave").value, len:+$("len").value, connect:$("connect").value, ring:+$("ring").value, glide:+$("glide").value,
+    click:$("click").checked, accent:$("accent").checked, after:$("after").value, countBars:+$("countOff").value
+  };
+}
+function plan(withCount=true){
+  const s=settings(); const N=seq.length; if(!N) return {ev:[],grid:[],total:0,s};
+  const offs=[];
+  if(s.dir===0){ const up=s.steps; for(let i=0;i<=up;i++) offs.push(i*s.interval); for(let i=up-1;i>=0;i--) offs.push(i*s.interval); }
+  else for(let i=0;i<=s.steps;i++) offs.push(i*s.interval*s.dir);
+  const moves=offs.length, beat=60/s.bpm, lead=withCount?s.countBars*s.barBeats*beat:0, S=spaceInfo();
+  const ev=[]; let B=0;
+  const push=o=>{ ev.push({...o, B, t:lead+B*beat, dur:o.len*beat, bpm:s.bpm}); B+=o.len; };
+  for(let mi=0;mi<moves;mi++) for(let r=0;r<s.reps;r++){
+    for(let i=0;i<N;i++){
+      if(i===S.mid) push({rest:true,which:"mid",len:spaceUsed,idx:-1,rep:r,move:mi,moves,off:offs[mi]});
+      push({len:lens[i],midi:seq[i]+offs[mi],idx:i,rep:r,move:mi,moves,off:offs[mi],first:i===0});
+    }
+    if(fillRest>0) push({rest:true,which:"fill",len:fillRest,idx:-1,rep:r,move:mi,moves,off:offs[mi]});
+    if(S.n) push({rest:true,which:"end",len:spaceUsed,idx:-1,rep:r,move:mi,moves,off:offs[mi]});
+  }
+  let seg=-1; const segEnd={};
+  ev.forEach((e,i)=>{ if(e.rest) return; const pv=ev[i-1]; if(!pv||pv.rest||pv.rep!==e.rep||pv.move!==e.move) seg=i; e.breath=(seg===i); e.seg=seg; segEnd[seg]=Math.max(segEnd[seg]||0,e.t+e.dur); });
+  ev.forEach(e=>{ if(!e.rest) e.segEnd=segEnd[e.seg]; });
+  const nb=Math.ceil(B-1e-9), grid=[]; for(let kb=-Math.round(lead/beat);kb<nb;kb++) grid.push({t:lead+kb*beat,kb});
+  return {ev,grid,total:lead+B*beat,s,lead,beat,counted:false};
+}
+
+// ---------- scheduler: the loop runs continuously; patterns start on its bar lines ----------
+let playing=false, P=null, t0=0, loopT0=0, nextI=0, nextB=0, timer=null, raf=null, loopSrc=null;
+function schedule(){
+  const ahead=ctx.currentTime+LOOKAHEAD();
+  while(nextI<P.ev.length && t0+P.ev[nextI].t<ahead){ const e=P.ev[nextI]; playEvent(t0+e.t,e,P.s); nextI++; }
+  while(nextB<P.grid.length && t0+P.grid[nextB].t<ahead){ const g=P.grid[nextB]; if(P.s.click||g.kb<0&&!loopSrc) clickAt(t0+g.t, ((g.kb%P.s.barBeats)+P.s.barBeats)%P.s.barBeats===0); nextB++; }
+  if(nextI>=P.ev.length){
+    const end=t0+P.total;
+    if(P.s.after!=="stop" && ctx.currentTime>end-LOOKAHEAD()){
+      if(P.s.after==="new") makeNotes();
+      const barDur=P.s.barBeats*P.beat, k=Math.ceil((end-loopT0)/barDur-1e-6);
+      P=plan(false); t0=loopT0+k*barDur; nextI=0; nextB=0; lastKey=""; renderNotes(0,-1); mono=null;
+    } else if(P.s.after==="stop" && ctx.currentTime>end+0.1){ stop(); return; }
+  }
+  timer=setTimeout(schedule,25);
+}
+let lastKey="";
+function frame(){
+  if(!playing) return;
+  const now=ctx.currentTime-t0; let curE=null;
+  let lo=0,hi=P.ev.length-1; while(lo<=hi){const m=(lo+hi)>>1; if(P.ev[m].t<=now){curE=P.ev[m];lo=m+1;}else hi=m-1;}
+  if(curE) showEvent(curE,now);
+  // where we are in the loop, and when the pattern lines up with it again
+  const beatsIn=(ctx.currentTime-loopT0)/P.beat;
+  if(beatsIn>=0){ const bb=P.s.barBeats, loopB=bb*P.s.loopBars, bar=Math.floor(beatsIn/bb)%P.s.loopBars+1, bt=Math.floor(beatsIn)%bb+1;
+    let txt=`Loop bar <b>${bar}</b> of ${P.s.loopBars} · beat <b>${bt}</b>`;
+    const L=patLen(); if(L%bb){ const intoPat=((beatsIn-(t0-loopT0+P.lead)/P.beat)%L+L)%L, patStartBeat=beatsIn-intoPat; let k=0; while(k<200 && (Math.round(patStartBeat+L*k)%bb)) k++; const beatsLeft=patStartBeat+L*k-beatsIn; txt+=` · pattern meets beat 1 again in ${Math.max(1,Math.ceil(beatsLeft/bb))} bar${Math.ceil(beatsLeft/bb)>1?"s":""}`; }
+    $("pos").innerHTML=txt; }
+  raf=requestAnimationFrame(frame);
+}
+function showEvent(e,now){
+  const key=e.move+"/"+e.rep+"/"+e.idx+"/"+(e.which||""); if(key===lastKey) return; lastKey=key;
+  $("bpm").firstChild.nodeValue=(Math.round(P.s.bpm*10)/10);
+  $("repOut").textContent=`${e.rep+1} / ${P.s.reps}`; $("stepOut").textContent=`${e.move+1} / ${e.moves}`;
+  $("transOut").textContent=(e.off>=0?"+":"")+e.off; renderNotes(e.off,e.idx,e.rest?e.which:null);
+  $("prog").style.width=(100*now/P.total).toFixed(1)+"%";
+}
+function renderNotes(off=0,on=-1,restOn=null){
+  const box=$("notes"); box.textContent=""; const S=spaceInfo(), N=seq.length;
+  const chip=(w,label)=>{ const d=document.createElement("span"); d.className="note breath"+(restOn===w?" on":""); d.textContent=label; box.appendChild(d); };
+  seq.forEach((m,i)=>{ if(i===S.mid) chip("mid","breathe");
+    const d=document.createElement("span"); d.className="note"+(i===on?" on":""); d.textContent=nameOf(m+off);
+    if(isVar[i]||baseLen!==1){ const sm=document.createElement("small"); sm.textContent=fmtBeats(lens[i]); d.appendChild(sm); }
+    box.appendChild(d); });
+  if(N&&fillRest>0) chip("fill","rest "+fmtBeats(fillRest).replace(" beats","").replace(" beat",""));
+  if(N&&S.n) chip("end","breathe");
+}
+
+async function start(){
+  stopPreview(); await ensureAudio(); keepAwake(true);
+  if(!seq.length) makeNotes();
+  const l=cur(); let buf=null; if(l){ try{ buf=await loadLoop(l); }catch(e){ $("loadMsg").textContent="That loop couldn't be played."; } }
+  P=plan(true); if(!P.ev.length) return;
+  t0=ctx.currentTime+0.12; loopT0=t0; nextI=0; nextB=0; lastKey=""; playing=true;
+  if(buf){ loopSrc=ctx.createBufferSource(); loopSrc.buffer=buf; loopSrc.loop=true; loopSrc.playbackRate.value=1+(+$("nudge").value)/100; loopSrc.connect(makeLoopChain()); loopSrc.start(t0); }
+  $("play").textContent="Stop"; schedule(); frame();
+}
+function stop(){
+  playing=false; clearTimeout(timer); cancelAnimationFrame(raf);
+  if(loopSrc){ try{ loopSrc.stop(); }catch(e){} loopSrc=null; }
+  if(ctx){ const now=ctx.currentTime; [...live].forEach(v=>v.kill(now)); try{ master.disconnect(); }catch(e){} master=ctx.createGain(); master.gain.value=+$("vol").value; master.connect(comp); loopChain=null; }
+  keepAwake(false); mono=null; $("play").textContent="Play"; $("prog").style.width="0%"; $("pos").innerHTML="&nbsp;"; lastKey=""; renderNotes(0,-1); idle();
+}
+$("play").addEventListener("click",()=>playing?stop():start());
+$("newNotes").addEventListener("click",()=>{ makeNotes(); if(playing){ stop(); start(); } else { renderNotes(); idle(); } });
+["count","key","scale","low","high","noRepeat","minStep","maxStep"].forEach(id=>$(id).addEventListener("change",()=>{ makeNotes(); if(playing){stop();start();} else {renderNotes(); idle();} }));
+["patLen","sub","varCount","lean","space","spaceBeats"].forEach(id=>$(id).addEventListener("change",()=>{ makeLengths(); if(playing){stop();start();} else {renderNotes(); idle();} }));
+["reps","steps","interval","dir","wave","len","connect","ring","glide","click","accent","after","countOff","manualBpm"].forEach(id=>$(id).addEventListener("change",()=>{ if(playing){stop();start();} else idle(); }));
+// pattern lengths: 4/8/12, or any length from 3 to 12 when crossing the bar line
+function fillPatLen(){ const sel=$("patLen"), was=+sel.value||8; sel.textContent="";
+  const list=$("cross").checked?[3,4,5,6,7,8,9,10,11,12]:[4,8,12];
+  list.forEach(v=>sel.add(new Option(v+" beats"+(v%4===0?` · ${v/4} bar${v>4?"s":""}`:""),v)));
+  sel.value=String(list.includes(was)?was:8); }
+$("cross").addEventListener("change",()=>{ fillPatLen(); makeLengths(); if(playing){stop();start();} else {renderNotes(); idle();} });
+const leanLabel=()=>{ const v=+$("lean").value; $("leanV").textContent=Math.abs(v)<0.05?"even":(v<0?"shorter":"longer")+(Math.abs(v)>0.6?", strongly":""); };
+$("lean").addEventListener("input",leanLabel);
+$("count").addEventListener("change",()=>{ $("varCount").max=clamp(+$("count").value||1,1,32); });
+
+function fmtTime(s){ const m=Math.floor(s/60), r=Math.round(s%60); return m+":"+String(r).padStart(2,"0"); }
+const gcd=(a,b)=>b<1e-9?a:gcd(b,a%b);
+function idle(){
+  const p=plan(true); const s=p.s;
+  $("bpm").firstChild.nodeValue=(Math.round(s.bpm*10)/10);
+  $("repOut").textContent=`– / ${s.reps}`; const moves=s.dir===0?s.steps*2+1:s.steps+1;
+  $("stepOut").textContent=`– / ${moves}`; $("transOut").textContent="+0"; $("lenOut").textContent=p.ev.length?fmtTime(p.total):"–";
+  if(seq.length){ const top=Math.max(...seq)+(s.dir===-1?0:s.steps*s.interval), bot=Math.min(...seq)-(s.dir===-1?s.steps*s.interval:0);
+    $("climbHint").textContent=`${p.ev.filter(e=>!e.rest).length} notes in all. Range ${nameOf(bot)} to ${nameOf(top)}.`; }
+  const L=patLen(), bb=s.barBeats; let h=fitNote;
+  if(L%bb===0) h+=`Each pattern is ${L} beats, ${L/bb} bar${L/bb>1?"s":""}, so it always starts on beat 1.`;
+  else { const bars=L/gcd(L,bb); h+=`Each pattern is ${L} beats, so it crosses the bar line and only starts on beat 1 again every ${bars} bars.`; }
+  if(fillRest>0) h+=` The notes leave ${fmtBeats(fillRest)} over, played as a rest.`;
+  $("patHint").textContent=h;
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden && playing){ keepAwake(true); if(ctx && ctx.state!=="running") ctx.resume(); } });
+window.addEventListener("pageshow",ev=>{ if(ev.persisted && !playing){ applyDefaults(); fillPatLen(); leanLabel(); makeNotes(); renderNotes(); idle(); } });
+
+fillPatLen(); leanLabel(); makeNotes(); renderNotes();
+dbAll().then(all=>{ loops=all; fillLoopSel(); }).catch(()=>{ fillLoopSel(); $("loadMsg").textContent="This browser can't store loops here; they'll need loading each visit."; });
+})();
+</script>
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(()=>{});</script>
+</body>
+</html>
