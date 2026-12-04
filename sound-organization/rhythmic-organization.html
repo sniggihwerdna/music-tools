@@ -79,7 +79,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Sound Organization</a>
   <header>
-    <h1>Rhythmic Organization <span class="ver">v3</span></h1>
+    <h1>Rhythmic Organization <span class="ver">v4</span></h1>
     <p class="sub">A random rhythm, 4 clicks, then the same rhythm transformed: retrograde, displaced, inverted, stretched or squeezed, or re-barred. Sing or tap it back, or switch on Test mode and name the transformation.</p>
   </header>
 
@@ -140,12 +140,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="f" data-rt><label for="bpmHi">Fastest: <b id="bpmHiV">110</b> BPM</label><input id="bpmHi" type="range" min="40" max="160" step="1" value="110"></div>
       <div class="f wide" id="fixBox" hidden><label for="bpm">Tempo: <b id="bpmV">80</b> BPM</label><input id="bpm" type="range" min="40" max="160" step="1" value="80"></div>
       <div class="f check"><label class="chk"><input id="test" type="checkbox">Test mode: hide the transformation and name it</label></div>
+      <div class="f check"><label class="chk"><input id="gap" type="checkbox" checked>2 beats of silence before each count, then a louder count</label></div>
       <div class="f check"><label class="chk"><input id="clickUnder" type="checkbox">Soft click under the rhythms</label></div>
     </fieldset>
 
     <fieldset>
       <legend>Sound</legend>
-      <div class="f"><label for="timbre">Sound</label><select id="timbre"><option value="piano" selected>Piano</option><option value="marimba">Marimba</option><option value="wood">Woodblock</option></select></div>
+      <div class="f"><label for="timbre">Sound</label><select id="timbre"><option value="piano">Piano</option><option value="marimba" selected>Marimba</option><option value="wood">Woodblock</option></select></div>
       <div class="f"><label for="pitch">Pitch</label><select id="pitch"><option value="one">One pitch</option><option value="hilo" selected>High and low, random</option><option value="mel">A short melody</option></select></div>
       <div class="f wide"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></div>
       <p class="hint">Pitches travel with their notes, so a retrograde also reverses the melody. In an inversion the new notes (the old rests) get fresh pitches.</p>
@@ -226,26 +227,26 @@ function note(at,midi,dur,acc){
   env(g,at,0.6*v,Math.min(0.9,0.35+dur*0.3)); env(g2,at,0.18*v,0.06);
   o.connect(g); o2.connect(g2); g.connect(master); g2.connect(master); o.start(at); o2.start(at); o.stop(at+1); o2.stop(at+0.1);
 }
-function click(at,strong,soft){ const o=ctx.createOscillator(), g=ctx.createGain(); o.type="sine"; o.frequency.value=strong?1760:1320;
-  env(g,at,(soft?0.12:0.45)*(strong?1:0.7),0.04); o.connect(g); g.connect(master); o.start(at); o.stop(at+0.06); }
+function click(at,strong,soft,loud){ const o=ctx.createOscillator(), g=ctx.createGain(); o.type="sine"; o.frequency.value=strong?1760:1320;
+  env(g,at,(soft?0.12:0.45)*(strong?1:0.7)*(loud?1.15:1),0.04); o.connect(g); g.connect(master); o.start(at); o.stop(at+0.06); }
 
 // ---------- a round: 4 clicks, rhythm, 4 clicks, transformed — repeated ----------
 let playing=false, timer=0, raf=0, R=null, T=null, tx=null, rep=0, segs=[], nextI=0, events=[], roundEnd=0, waiting=false, score=[0,0];
-function buildRound(t0){
+function buildRound(t0,first){
   const beat=60/+$("bpm").value, under=$("clickUnder").checked; events=[]; segs=segs.filter(x=>x.b>t0-1); let t=t0;
-  const clicks=(label)=>{ for(let i=0;i<4;i++) events.push({t:t+i*beat,k:"click",strong:i===0}); segs.push({kind:"count",a:t,b:t+4*beat,label,beat}); t+=4*beat; };
+  const gap=$("gap").checked, clicks=(label,noGap)=>{ if(gap&&!noGap){ segs.push({kind:"count",a:t,b:t+2*beat,label:"…",beat}); t+=2*beat; } for(let i=0;i<4;i++) events.push({t:t+i*beat,k:"click",strong:i===0,loud:gap}); segs.push({kind:"count",a:t,b:t+4*beat,label,beat}); t+=4*beat; };
   const playR=(r,lane,meter)=>{
     r.notes.forEach((n,i)=>{ const nxt=i<r.notes.length-1?r.notes[i+1].t:r.L; events.push({t:t+n.t*beat,k:"note",p:n.p,dur:(nxt-n.t)*beat,acc:n.t===0,lane,i}); });
     if(under||meter) for(let b=0;b<Math.ceil(r.L-1e-9);b++) events.push({t:t+b*beat,k:"click",strong:b%(meter||4)===0,soft:true});
     segs.push({kind:lane,a:t,b:t+r.L*beat,L:r.L,beat,r}); t+=r.L*beat; };
-  clicks("Count-in"); playR(R,"o"); clicks("Get ready"); playR(T,"t",T.meter);
+  clicks("Count-in",first); playR(R,"o"); clicks("Get ready"); playR(T,"t",T.meter);
   events.sort((a,b)=>a.t-b.t); nextI=0; roundEnd=t;
 }
 function newRhythm(){ pickTempo(); R=makeRhythm(); const list=ticked(); tx=list.length?rnd(list):"retro"; T=transform(R,tx); rep=0; drawLanes(); }
 function scheduler(){
   if(!playing) return;
   const ahead=ctx.currentTime+LOOKAHEAD();
-  while(nextI<events.length && events[nextI].t<ahead){ const e=events[nextI++]; if(e.k==="click") click(e.t,e.strong,e.soft); else note(e.t,e.p,e.dur,e.acc); }
+  while(nextI<events.length && events[nextI].t<ahead){ const e=events[nextI++]; if(e.k==="click") click(e.t,e.strong,e.soft,e.loud); else note(e.t,e.p,e.dur,e.acc); }
   if(nextI>=events.length && !waiting && ctx.currentTime>roundEnd-LOOKAHEAD()){
     if($("test").checked && !answered){ waiting=true; }                     // wait for an answer before going on
     else { rep++; if(rep>=+$("reps").value){ newRhythm(); answered=false; showTest(); } buildRound(roundEnd+0.05); }
@@ -315,7 +316,7 @@ function answer(k,btn){
 async function start(){
   await ensureAudio(); if(window.MTS){ MTS.wantAwake=true; MTS.keepAwake(true); }
   if(!R) newRhythm(); answered=false; showTest(); waiting=false; rep=0; playing=true; $("play").textContent="Stop";
-  $("bpmOut").textContent=$("bpm").value; buildRound(ctx.currentTime+0.15); scheduler(); frame();
+  $("bpmOut").textContent=$("bpm").value; buildRound(ctx.currentTime+0.15,true); scheduler(); frame();
 }
 function stop(){
   playing=false; waiting=false; clearTimeout(timer); cancelAnimationFrame(raf); $("play").textContent="Start";
