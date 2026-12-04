@@ -97,7 +97,7 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
   <a href="./" style="display:inline-block;margin:0 0 10px;font:600 14px system-ui,-apple-system,sans-serif;color:#23675B;text-decoration:none">&lsaquo; Vocal Exercises</a>
 
   <header>
-    <h1>Loop Interval Trainer <span style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v2</span></h1>
+    <h1>Loop Interval Trainer <span style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v4</span></h1>
     <p class="sub">Wide-leap interval strings sung over your own drum loops. Each pattern fills 1, 2 or 3 bars of 4/4 so it sits on the groove, or crosses the bar line if you want it to. The tempo comes from the loop.</p>
   </header>
 
@@ -151,6 +151,10 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
         <select id="patLen"><option value="4">4 beats (1 bar)</option><option value="8" selected>8 beats (2 bars)</option><option value="12">12 beats (3 bars)</option></select></div>
       <div class="f"><label for="sub">Notes are</label>
         <select id="sub"><option value="0.5">Half notes</option><option value="1" selected>Quarter notes</option><option value="2">Eighth notes</option><option value="3">Eighth-note triplets</option><option value="4">Sixteenth notes</option></select></div>
+      <div class="f"><label for="feel">Rhythm feel</label>
+        <select id="feel"><option value="straight" selected>Straight (as set)</option><option value="off">All off-beat 8ths</option><option value="qnt">Quarter-note triplets</option></select></div>
+      <div class="f"><label for="disp">Displace the start by</label>
+        <select id="disp"><option value="0" selected>None</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option></select></div>
       <div class="f check"><input id="cross" type="checkbox"><label for="cross">Cross the bar line (advanced): allow lengths like 3, 5, 7 or 11 beats</label></div>
       <div class="f"><label for="varCount">Notes with different lengths</label><input id="varCount" type="number" min="0" max="32" value="0"></div>
       <div class="f"><label for="lean">Lengths lean: <b id="leanV">even</b></label><input id="lean" type="range" min="-1" max="1" step="0.1" value="0"></div>
@@ -279,30 +283,37 @@ function makeNotes(){
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 // ---------- pattern rhythm: notes, varied lengths, breathing spaces and any leftover rest add up to the pattern length ----------
-let lens=[], isVar=[], baseLen=1, fillRest=0, spaceUsed=2, fitNote="";
+let lens=[], isVar=[], baseLen=1, leadRest=0, fillRest=0, spaceUsed=2, fitNote="";
 const LEN_CHOICES=[0.25,0.5,0.75,1,1.5,2,3,4];     // never more than 4 beats held
 const BASES=[2,1,0.5,1/3,0.25];
-const fmtBeats=b=>{ const r=Math.round(b*12)/12; const m={0.25:"¼",0.5:"½",0.75:"¾",1.5:"1½",2.5:"2½",3.5:"3½"}; const t=m[r]??(Math.abs(r-1/3)<1e-6?"⅓":Math.abs(r-2/3)<1e-6?"⅔":String(+r.toFixed(2))); return t+(r>1?" beats":" beat"); };
+const fmtBeats=b=>{ const r=Math.round(b*12)/12; const m={0.25:"¼",0.5:"½",0.75:"¾",1.5:"1½",2.5:"2½",3.5:"3½"}; const t=m[r]??((Math.abs(r*3-Math.round(r*3))<1e-6 && Math.abs(r-Math.round(r))>1e-6)?((Math.floor(r)||"")+(Math.round(r*3)%3===1?"⅓":"⅔")):String(+r.toFixed(2))); return t+(r>1?" beats":" beat"); };
 const patLen=()=>+$("patLen").value;
 function spaceInfo(){ const sp=$("space").value, N=seq.length, n=sp==="none"?0:(sp==="both"&&N>=2?2:1); return {sp,n,mid:(sp==="both"&&N>=2)?Math.floor(N/2):-1}; }
 function makeLengths(){
   const N=seq.length; fitNote=""; if(!N){ lens=[]; isVar=[]; fillRest=0; return; }
   const L=patLen(), S=spaceInfo(); let sb=+$("spaceBeats").value;
   while(S.n && L-S.n*sb < N*0.25 && sb>0.5){ sb-=0.5; fitNote="Shortened the breathing space to fit. "; }
-  spaceUsed=sb; const T=Math.max(0.25, L-S.n*sb);
-  let base=1/(+$("sub").value);
-  if(N*base>T+1e-9){ const fit=BASES.find(b=>N*b<=T+1e-9); base=fit??T/N; fitNote+=`Shortened the notes so ${N} fit in ${L} beats. `; }
+  const feel=$("feel").value; leadRest=0;
+  if(feel!=="straight" && S.n) sb=Math.max(1,Math.round(sb));          // whole-beat spaces keep the notes on the grid
+  leadRest=+$("disp").value; if(feel==="off") leadRest+=0.5;                                          // an eighth rest so every note lands on an "and"
+  spaceUsed=sb; let T=Math.max(0.25, L-S.n*sb-leadRest);
+  let base=feel==="off"?1:feel==="qnt"?2/3:1/(+$("sub").value), choices=LEN_CHOICES;
+  if(feel==="off"){ choices=[1,2,3,4]; if((N-1)+0.5>T+1e-9){ leadRest-=0.5; base=1/(+$("sub").value); choices=LEN_CHOICES; T+=0.5; fitNote+=`Too many notes to put each one off the beat in ${L} beats, so they're straight. `; } }
+  else if(feel==="qnt"){ choices=[2/3,4/3,2,8/3,10/3,4]; if(N*base>T+1e-9){ base=1/3; fitNote+=`Too many notes for quarter-note triplets in ${L} beats, so they're eighth-note triplets. `; } }
+  if(feel==="off" && leadRest%1){ /* the last note may be cut to a half beat to fit */ }
+  else if(N*base>T+1e-9){ const fit=BASES.find(b=>N*b<=T+1e-9); base=fit??T/N; fitNote+=`Shortened the notes so ${N} fit in ${L} beats. `; }
   baseLen=base; lens=Array(N).fill(base); isVar=Array(N).fill(false);
   const M=clamp(+$("varCount").value||0,0,N), lean=+$("lean").value;
   const order=[...Array(N).keys()]; for(let i=N-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
   for(const i of order.slice(0,M)){
     const others=lens.reduce((a,b)=>a+b,0)-lens[i];
-    const C=LEN_CHOICES.filter(d=>Math.abs(d-base)>1e-9 && others+d<=T+1e-9);
+    const C=choices.filter(d=>Math.abs(d-base)>1e-9 && others+d<=T+1e-9);
     if(!C.length) continue;
     const w=C.map(d=>Math.pow(d/base,lean*2.5)); let u=Math.random()*w.reduce((a,b)=>a+b,0), k=0;
     while(k<C.length-1 && u>w[k]){ u-=w[k]; k++; }
     lens[i]=C[k]; isVar[i]=true;
   }
+  const over=lens.reduce((a,b)=>a+b,0)-T; if(over>1e-9) lens[N-1]=Math.max(0.5,lens[N-1]-over);
   fillRest=Math.max(0, T-lens.reduce((a,b)=>a+b,0)); if(fillRest<1e-6) fillRest=0;
 }
 
@@ -585,6 +596,7 @@ function plan(withCount=true){
   const ev=[]; let B=0;
   const push=o=>{ ev.push({...o, B, t:lead+B*beat, dur:o.len*beat, bpm:s.bpm}); B+=o.len; };
   for(let mi=0;mi<moves;mi++) for(let r=0;r<s.reps;r++){
+    if(leadRest>0) push({rest:true,which:"lead",len:leadRest,idx:-1,rep:r,move:mi,moves,off:offs[mi]});
     for(let i=0;i<N;i++){
       if(i===S.mid) push({rest:true,which:"mid",len:spaceUsed,idx:-1,rep:r,move:mi,moves,off:offs[mi]});
       push({len:lens[i],midi:seq[i]+offs[mi],idx:i,rep:r,move:mi,moves,off:offs[mi],first:i===0});
@@ -639,6 +651,7 @@ function showEvent(e,now){
 function renderNotes(off=0,on=-1,restOn=null){
   const box=$("notes"); box.textContent=""; const S=spaceInfo(), N=seq.length;
   const chip=(w,label)=>{ const d=document.createElement("span"); d.className="note breath"+(restOn===w?" on":""); d.textContent=label; box.appendChild(d); };
+  if(N&&leadRest>0) chip("lead","rest "+fmtBeats(leadRest).replace(" beats","").replace(" beat",""));
   seq.forEach((m,i)=>{ if(i===S.mid) chip("mid","breathe");
     const d=document.createElement("span"); d.className="note"+(i===on?" on":""); d.textContent=nameOf(m+off);
     if(isVar[i]||baseLen!==1){ const sm=document.createElement("small"); sm.textContent=fmtBeats(lens[i]); d.appendChild(sm); }
@@ -665,7 +678,7 @@ function stop(){
 $("play").addEventListener("click",()=>playing?stop():start());
 $("newNotes").addEventListener("click",()=>{ makeNotes(); if(playing){ stop(); start(); } else { renderNotes(); idle(); } });
 ["count","key","scale","low","high","noRepeat","minStep","maxStep"].forEach(id=>$(id).addEventListener("change",()=>{ makeNotes(); if(playing){stop();start();} else {renderNotes(); idle();} }));
-["patLen","sub","varCount","lean","space","spaceBeats"].forEach(id=>$(id).addEventListener("change",()=>{ makeLengths(); if(playing){stop();start();} else {renderNotes(); idle();} }));
+["patLen","sub","feel","disp","varCount","lean","space","spaceBeats"].forEach(id=>$(id).addEventListener("change",()=>{ makeLengths(); if(playing){stop();start();} else {renderNotes(); idle();} }));
 ["reps","steps","interval","dir","wave","len","connect","ring","glide","click","accent","after","countOff","manualBpm"].forEach(id=>$(id).addEventListener("change",()=>{ if(playing){stop();start();} else idle(); }));
 // pattern lengths: 4/8/12, or any length from 3 to 12 when crossing the bar line
 function fillPatLen(){ const sel=$("patLen"), was=+sel.value||8; sel.textContent="";

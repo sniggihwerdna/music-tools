@@ -30,6 +30,7 @@ Tap a link to open the tool. These are the links to share.
 ### Sound organization
 - **Retrograde Trainer:** https://sniggihwerdna.github.io/music-tools/sound-organization/retrograde-trainer.html
 - **Inversion Trainer:** https://sniggihwerdna.github.io/music-tools/sound-organization/inversion-trainer.html
+- **Rhythmic Organization:** https://sniggihwerdna.github.io/music-tools/sound-organization/rhythmic-organization.html
 - **Chord Player:** https://sniggihwerdna.github.io/music-tools/sound-organization/chord-player.html
 - **Call & Response Improv:** https://sniggihwerdna.github.io/music-tools/sound-organization/call-and-response-improv.html
 
