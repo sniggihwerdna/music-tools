@@ -79,7 +79,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Sound Organization</a>
   <header>
-    <h1>Rhythmic Organization <span class="ver">v4</span></h1>
+    <h1>Rhythmic Organization <span class="ver">v5</span></h1>
     <p class="sub">A random rhythm, 4 clicks, then the same rhythm transformed: retrograde, displaced, inverted, stretched or squeezed, or re-barred. Sing or tap it back, or switch on Test mode and name the transformation.</p>
   </header>
 
@@ -140,7 +140,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="f" data-rt><label for="bpmHi">Fastest: <b id="bpmHiV">110</b> BPM</label><input id="bpmHi" type="range" min="40" max="160" step="1" value="110"></div>
       <div class="f wide" id="fixBox" hidden><label for="bpm">Tempo: <b id="bpmV">80</b> BPM</label><input id="bpm" type="range" min="40" max="160" step="1" value="80"></div>
       <div class="f check"><label class="chk"><input id="test" type="checkbox">Test mode: hide the transformation and name it</label></div>
-      <div class="f check"><label class="chk"><input id="gap" type="checkbox" checked>2 beats of silence before each count, then a louder count</label></div>
+      <div class="f check"><label class="chk"><input id="gap" type="checkbox" checked>2 beats of silence before each new rhythm, and a louder count</label></div>
       <div class="f check"><label class="chk"><input id="clickUnder" type="checkbox">Soft click under the rhythms</label></div>
     </fieldset>
 
@@ -232,14 +232,14 @@ function click(at,strong,soft,loud){ const o=ctx.createOscillator(), g=ctx.creat
 
 // ---------- a round: 4 clicks, rhythm, 4 clicks, transformed — repeated ----------
 let playing=false, timer=0, raf=0, R=null, T=null, tx=null, rep=0, segs=[], nextI=0, events=[], roundEnd=0, waiting=false, score=[0,0];
-function buildRound(t0,first){
+function buildRound(t0,isNew){
   const beat=60/+$("bpm").value, under=$("clickUnder").checked; events=[]; segs=segs.filter(x=>x.b>t0-1); let t=t0;
-  const gap=$("gap").checked, clicks=(label,noGap)=>{ if(gap&&!noGap){ segs.push({kind:"count",a:t,b:t+2*beat,label:"…",beat}); t+=2*beat; } for(let i=0;i<4;i++) events.push({t:t+i*beat,k:"click",strong:i===0,loud:gap}); segs.push({kind:"count",a:t,b:t+4*beat,label,beat}); t+=4*beat; };
+  const gap=$("gap").checked, clicks=(label,doGap)=>{ if(gap&&doGap){ segs.push({kind:"count",a:t,b:t+2*beat,label:"…",beat}); t+=2*beat; } for(let i=0;i<4;i++) events.push({t:t+i*beat,k:"click",strong:i===0,loud:gap}); segs.push({kind:"count",a:t,b:t+4*beat,label,beat}); t+=4*beat; };
   const playR=(r,lane,meter)=>{
     r.notes.forEach((n,i)=>{ const nxt=i<r.notes.length-1?r.notes[i+1].t:r.L; events.push({t:t+n.t*beat,k:"note",p:n.p,dur:(nxt-n.t)*beat,acc:n.t===0,lane,i}); });
     if(under||meter) for(let b=0;b<Math.ceil(r.L-1e-9);b++) events.push({t:t+b*beat,k:"click",strong:b%(meter||4)===0,soft:true});
     segs.push({kind:lane,a:t,b:t+r.L*beat,L:r.L,beat,r}); t+=r.L*beat; };
-  clicks("Count-in",first); playR(R,"o"); clicks("Get ready"); playR(T,"t",T.meter);
+  clicks(isNew?"New rhythm":"Count-in",isNew); playR(R,"o"); clicks("Get ready",false); playR(T,"t",T.meter);
   events.sort((a,b)=>a.t-b.t); nextI=0; roundEnd=t;
 }
 function newRhythm(){ pickTempo(); R=makeRhythm(); const list=ticked(); tx=list.length?rnd(list):"retro"; T=transform(R,tx); rep=0; drawLanes(); }
@@ -249,7 +249,7 @@ function scheduler(){
   while(nextI<events.length && events[nextI].t<ahead){ const e=events[nextI++]; if(e.k==="click") click(e.t,e.strong,e.soft,e.loud); else note(e.t,e.p,e.dur,e.acc); }
   if(nextI>=events.length && !waiting && ctx.currentTime>roundEnd-LOOKAHEAD()){
     if($("test").checked && !answered){ waiting=true; }                     // wait for an answer before going on
-    else { rep++; if(rep>=+$("reps").value){ newRhythm(); answered=false; showTest(); } buildRound(roundEnd+0.05); }
+    else { rep++; let isNew=false; if(rep>=+$("reps").value){ newRhythm(); answered=false; showTest(); isNew=true; } buildRound(roundEnd+0.05,isNew); }
   }
   timer=setTimeout(scheduler,25);
 }
@@ -309,14 +309,14 @@ function answer(k,btn){
   $("score").textContent=`${score[0]} / ${score[1]}`;
   btn.classList.add(ok?"right":"wrong"); if(!ok) [...$("answers").children].find(b=>b.dataset.k===tx)?.classList.add("right");
   $("feedback").textContent=ok?"Right!":`It was: ${TX_NAMES[tx]}.`; drawLanes();
-  if(waiting && playing){ setTimeout(()=>{ if(!playing) return; waiting=false; newRhythm(); answered=false; showTest(); buildRound(ctx.currentTime+0.6); },1800); }
+  if(waiting && playing){ setTimeout(()=>{ if(!playing) return; waiting=false; newRhythm(); answered=false; showTest(); buildRound(ctx.currentTime+0.6,true); },1800); }
 }
 
 // ---------- transport ----------
 async function start(){
   await ensureAudio(); if(window.MTS){ MTS.wantAwake=true; MTS.keepAwake(true); }
   if(!R) newRhythm(); answered=false; showTest(); waiting=false; rep=0; playing=true; $("play").textContent="Stop";
-  $("bpmOut").textContent=$("bpm").value; buildRound(ctx.currentTime+0.15,true); scheduler(); frame();
+  $("bpmOut").textContent=$("bpm").value; buildRound(ctx.currentTime+0.15,false); scheduler(); frame();
 }
 function stop(){
   playing=false; waiting=false; clearTimeout(timer); cancelAnimationFrame(raf); $("play").textContent="Start";
