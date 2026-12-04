@@ -97,7 +97,7 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
   <a href="./" style="display:inline-block;margin:0 0 10px;font:600 14px system-ui,-apple-system,sans-serif;color:#23675B;text-decoration:none">&lsaquo; Vocal Exercises</a>
 
   <header>
-    <h1>Loop Interval Trainer <span style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v1</span></h1>
+    <h1>Loop Interval Trainer <span style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v2</span></h1>
     <p class="sub">Wide-leap interval strings sung over your own drum loops. Each pattern fills 1, 2 or 3 bars of 4/4 so it sits on the groove, or crosses the bar line if you want it to. The tempo comes from the loop.</p>
   </header>
 
@@ -346,16 +346,23 @@ function analyze(buf,file){
   if(firstHit>0.08) warn.push(`The first drum hit is ${firstHit.toFixed(2)} s in, so beat 1 may not be at the start.`);
   return {start,end,len,bars,meter,nameBpm,warn};
 }
+let decodeCtx=null;
+function decodeAudio(data){
+  if(!decodeCtx){ const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext; decodeCtx=new OC(1,44100,44100); }
+  return new Promise((res,rej)=>{ let done=false; const t=setTimeout(()=>{ if(!done){ done=true; rej(new Error("timeout")); } },20000);
+    const ok=b=>{ if(!done){ done=true; clearTimeout(t); res(b); } }, bad=e=>{ if(!done){ done=true; clearTimeout(t); rej(e||new Error("decode")); } };
+    try{ const p=decodeCtx.decodeAudioData(data,ok,bad); if(p&&p.then) p.then(ok,bad); }catch(e){ bad(e); } });
+}
 function processed(rec,raw){   // the loop region with tiny fades so the seam doesn't click
   const sr=raw.sampleRate, a=Math.floor(rec.start*sr), b=Math.min(raw.length,Math.ceil(rec.end*sr)), n=b-a;
-  const out=ctx.createBuffer(raw.numberOfChannels,n,sr), fi=Math.round(sr*0.003), fo=Math.round(sr*0.008);
+  const out=(ctx||decodeCtx).createBuffer(raw.numberOfChannels,n,sr), fi=Math.round(sr*0.003), fo=Math.round(sr*0.008);
   for(let c=0;c<raw.numberOfChannels;c++){ const src=raw.getChannelData(c).subarray(a,b), d=out.getChannelData(c); d.set(src);
     for(let i=0;i<fi&&i<n;i++) d[i]*=i/fi; for(let i=0;i<fo&&i<n;i++) d[n-1-i]*=i/fo; }
   return out;
 }
 async function loadLoop(rec){
   if(decoded[rec.id]) return decoded[rec.id];
-  await ensureAudio(); const raw=await ctx.decodeAudioData(rec.data.slice(0)); return decoded[rec.id]=processed(rec,raw);
+  const raw=await decodeAudio(rec.data.slice(0)); return decoded[rec.id]=processed(rec,raw);
 }
 const cur=()=>loops.find(l=>l.id===$("loopSel").value)||null;
 function loopBpm(rec){ return rec.bars*rec.meter*60/rec.len*(1+(+$("nudge").value)/100); }
@@ -376,15 +383,17 @@ function showLoop(){
 }
 async function importFiles(files){
   const msg=$("loadMsg"); let added=0, skipped=[], dup=0, firstNew=null; msg.textContent="Loading loops…";
-  try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
-  await ensureAudio();
+  try{ if(navigator.storage&&navigator.storage.persist) await Promise.race([navigator.storage.persist(),new Promise(r=>setTimeout(r,1500))]); }catch(e){}
+  let n=0;
   for(const f of files){
+    n++; msg.textContent=`Loading ${n} of ${files.length}: ${niceTitle(f.name)}…`;
     const id=f.name+"|"+f.size; if(loops.some(l=>l.id===id)){ dup++; continue; }
     try{
-      const data=await f.arrayBuffer(); const raw=await ctx.decodeAudioData(data.slice(0)); const a=analyze(raw,f.name);
+      if(f.size>40e6){ skipped.push(`${niceTitle(f.name)}: too large`); continue; }
+      const data=await f.arrayBuffer(); const raw=await decodeAudio(data.slice(0)); const a=analyze(raw,f.name);
       if(a.skip){ skipped.push(`${niceTitle(f.name)}: ${a.skip}`); continue; }
       const rec={id,file:f.name,title:niceTitle(f.name),data,...a,warn:a.warn}; await dbPut(rec); loops.push(rec); decoded[id]=processed(rec,raw); added++; firstNew=firstNew||id;
-    }catch(e){ skipped.push(`${niceTitle(f.name)}: couldn't be read`); }
+    }catch(e){ skipped.push(`${niceTitle(f.name)}: ${e&&e.message==="timeout"?"took too long to read":"couldn't be read"}`); }
   }
   fillLoopSel($("loopSel").value==="none"&&firstNew?firstNew:undefined);
   msg.innerHTML=`Added ${added} loop${added===1?"":"s"}`+(dup?`, ${dup} already here`:"")+"."+(skipped.length?`<br>Skipped: ${skipped.join("; ")}.`:"");
