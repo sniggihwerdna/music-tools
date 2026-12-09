@@ -35,6 +35,7 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,6vw,36px);lin
 .transport{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 button{font:600 15px/1 var(--body);border-radius:999px;padding:13px 20px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;min-height:46px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button.on{background:var(--brass);border-color:var(--brass);color:#1A1206}
 button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);min-width:120px}
 button.small{padding:8px 14px;min-height:36px;font-size:13.5px}
 .hintk{font-size:12.5px;color:var(--muted)}
@@ -76,14 +77,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Time Trainers</a>
   <header>
-    <h1>Clave Trainer <span class="ver">v3</span></h1>
+    <h1>Clave Trainer <span class="ver">v5</span></h1>
     <p class="sub">The clave as a click, with a second rhythm layered over it. Slide from simple to complex and from sparse to dense, and hold the clave while the other part moves around it.</p>
   </header>
 
   <div class="transport">
     <button id="play" class="primary" type="button">Start</button>
-    <button id="next" type="button">New rhythm</button>
-    <span class="hintk">Space starts and stops · N for a new rhythm</span>
+    <button id="keepR" type="button" aria-pressed="false">Keep rhythm</button>
+    <button id="next" type="button">Next rhythm</button>
+    <span class="hintk">Space starts and stops · K keeps · N for the next rhythm</span>
   </div>
 
   <section class="live">
@@ -136,6 +138,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         </select></div>
       <div class="f wide"><label for="cVol">Clave volume: <b id="cVolV">80%</b></label><input id="cVol" type="range" min="0" max="1.5" step="0.01" value="0.8"></div>
       <div class="f wide"><label for="rVol">Rhythm volume: <b id="rVolV">80%</b></label><input id="rVol" type="range" min="0" max="1.5" step="0.01" value="0.8"></div>
+      <div class="f wide"><label for="vlag">Line the picture up with the sound: <b id="vlagV">+0 ms</b></label><input id="vlag" type="range" min="-100" max="400" step="10" value="0"></div>
       <p class="hint">Turn the clave down to zero to check whether you're still feeling it under the rhythm.</p>
     </fieldset>
   </form>
@@ -155,7 +158,13 @@ const CLAVES={son32:{n:"Son 3-2",h:[0,3,6,10,12]}, son23:{n:"Son 2-3",h:[2,4,8,1
 function weight(i){ return i===0?5:i%16===0?4.5:i%4===0?4:i%2===0?2:1; }   // i in 16ths from the start of the rhythm
 let R=[], clave=[], Rlen=0, rStart=0;   // rStart: the beat (counted from Start) where the rhythm's cycles begin
 function claveHits(){ return CLAVES[$("clave").value].h.map(s=>s/2); }   // the clave always spans 2 bars of 4/4, in 8ths; in beats
-function makeRhythm(){
+function allQuarters(hits,beats){
+  const onBeat=h=>!h.tri&&Math.abs(h.t-Math.round(h.t))<1e-6;
+  for(let b0=0;b0+4<=beats+1e-9;b0+=4){ const inBar=hits.filter(h=>h.t>=b0-1e-9&&h.t<b0+4-1e-9); if(inBar.length===4&&inBar.every(onBeat)) return true; }
+  const n=Math.floor(beats+1e-9); return hits.length===n&&hits.every(onBeat)&&n>=3;
+}
+function makeRhythm(){ for(let i=0;i<60;i++){ makeRhythm1(); if(!allQuarters(R,+$("loop").value)) break; } draw(); }
+function makeRhythm1(){
   // the rhythm is L beats long and repeats; when L isn't 4 or 8 it drifts across the bar line against the 2-bar clave
   const beats=+$("loop").value, bars=beats/4, G=Math.round(16*bars), cx=+$("cx").value, dn=+$("dn").value;
   const cl=new Set(beats%4===0?claveHits().map(b=>Math.round(b*4)%G):[]);
@@ -178,7 +187,6 @@ function makeRhythm(){
   hits.forEach((h,i)=>{ if(i===0){ h.p=72; return; } last=clamp(last+[-2,-1,1,2][Math.floor(Math.random()*4)],0,PS.length-1); h.p=PS[last]; });
   R=hits; Rlen=hits.length; clave=claveHits();
   if(playing) rStart=8*loopN; else rStart=$("alone").checked?8:0;   // a new rhythm starts its cycle on the next clave loop
-  draw();
 }
 
 // ---------- sound ----------
@@ -234,12 +242,12 @@ function scheduler(){
   while(ei<ev.length && ev[ei].t<ahead){ const e=ev[ei++]; if(e.k==="c") claveSound(e.t); else if(e.k==="p") pulseSound(e.t,e.bar); else rhythmSound(e.t,e.acc,e.beat,e.p); }
   if(ei>=ev.length && loopT<ahead){
     const every=+$("every").value; if(loopN>1||!$("alone").checked) sinceNew++;
-    if(every && sinceNew>=every){ makeRhythm(); sinceNew=0; chordIx++; }
+    if(every && sinceNew>=every && !keepR){ makeRhythm(); sinceNew=0; chordIx++; }
     buildLoop(loopT); }
   timer=setTimeout(scheduler,25);
 }
 function frame(){
-  if(!playing) return; const now=ctx.currentTime, l=loops.find(x=>now>=x.t0&&now<x.t1);
+  if(!playing) return; const now=ctx.currentTime-visLag(), l=loops.find(x=>now>=x.t0&&now<x.t1);
   if(l){ const ph=(now-l.t0)/(l.t1-l.t0), beatsIn=ph*l.beats;
     ["laneC","laneR"].forEach(id=>{ const el=$(id), h=el.querySelector(".head"); h.style.display="block"; h.style.left=(ph*100)+"%";
       el.querySelectorAll(".hit").forEach(d=>{ const t=+d.dataset.t; d.classList.toggle("on",beatsIn>=t&&beatsIn<t+0.18&&!(id==="laneR"&&l.alone)); }); });
@@ -250,6 +258,8 @@ function frame(){
 
 // ---------- display ----------
 let showR=true, shownN=-1;
+// how far the picture is held back to match what you hear: the device's reported output delay plus the slider
+function visLag(){ return (ctx.outputLatency||0)+(ctx.baseLatency||0)+(+$("vlag").value)/1000; }
 function lane(el,hits,beats,isR){
   el.querySelectorAll(".tick,.hit,.head").forEach(x=>x.remove());
   for(let i=0;i<=beats*4;i++){ if(i%2) continue; const d=document.createElement("div"); d.className="tick"+(i%16===0?" bar":i%4===0?" beat":""); d.style.left=(100*i/(beats*4))+"%"; el.appendChild(d); }
@@ -279,12 +289,19 @@ function stop(){ playing=false; clearTimeout(timer); cancelAnimationFrame(raf); 
   if(window.MTS){ MTS.wantAwake=false; MTS.keepAwake&&MTS.keepAwake(false); }
   document.querySelectorAll(".head").forEach(h=>h.style.display="none"); document.querySelectorAll(".hit.on").forEach(d=>d.classList.remove("on")); }
 $("play").onclick=()=>playing?stop():start();
+let keepR=false;
+function keepUI(){ const b=$("keepR"); b.classList.toggle("on",keepR); b.setAttribute("aria-pressed",keepR); b.textContent=keepR?"Keeping this rhythm":"Keep rhythm"; }
+$("keepR").onclick=()=>{ keepR=!keepR; keepUI(); };
 $("next").onclick=()=>{ makeRhythm(); sinceNew=0; chordIx++; };
 document.addEventListener("keydown",e=>{ if(["INPUT","SELECT"].includes(e.target.tagName)) return;
   if(e.code==="Space"){ e.preventDefault(); if(e.repeat) return; if(e.target.tagName==="BUTTON") e.target.blur(); playing?stop():start(); }
+  if(e.key==="k"||e.key==="K"){ keepR=!keepR; keepUI(); }
   if(e.key==="n"||e.key==="N"){ makeRhythm(); sinceNew=0; chordIx++; } });
 document.addEventListener("keyup",e=>{ if(e.code==="Space"&&e.target.tagName==="BUTTON") e.preventDefault(); });
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&playing&&ctx&&ctx.state!=="running") ctx.resume(); });
+try{ const v=localStorage.getItem("clave-vlag"); if(v!=null) $("vlag").value=v; }catch(e){}
+const vlagUI=()=>{ $("vlagV").textContent=(+$("vlag").value>=0?"+":"")+$("vlag").value+" ms"; try{ localStorage.setItem("clave-vlag",$("vlag").value); }catch(e){} };
+$("vlag").addEventListener("input",vlagUI); vlagUI();
 labels(); makeRhythm();
 })();
 </script>
