@@ -18,9 +18,11 @@ Tap a link to open the tool. These are the links to share.
 - **Tempo Drift:** https://sniggihwerdna.github.io/music-tools/time-trainers/tempo-drift.html
 - **Off-Grid Rhythm Trainer:** https://sniggihwerdna.github.io/music-tools/time-trainers/off-grid-rhythm-trainer.html
 - **Difference Inducer:** https://sniggihwerdna.github.io/music-tools/time-trainers/difference-inducer.html
+- **Clave Trainer:** https://sniggihwerdna.github.io/music-tools/time-trainers/clave-trainer.html
 
 ### Vocal exercises
 - **Audio Mirror:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/audio-mirror.html
+- **Overdub Mirror:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/overdub-mirror.html
   (Quick Mirror: add `#quick` to the end)
 - **Vocal Exercise Patterns:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/vocal-exercise-patterns.html
 - **Wide Interval Trainer:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/wide-interval-trainer.html

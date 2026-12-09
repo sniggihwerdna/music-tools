@@ -34,6 +34,7 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,6vw,36px);lin
 .transport{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 button{font:600 15px/1 var(--body);border-radius:999px;padding:13px 20px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;min-height:46px}
 button:focus-visible, input:focus-visible, select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button.on{background:var(--brass);border-color:var(--brass);color:#1A1206}
 button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);min-width:120px}
 .hintk{font-size:12.5px;color:var(--muted)}
 .live{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
@@ -52,7 +53,9 @@ button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(
 .lane .n.hi{top:6px;height:22px} .lane .n.lo{top:28px;height:22px}
 .lane .n.on{opacity:1;box-shadow:0 0 0 3px var(--fg) inset}
 .lane .head{position:absolute;top:0;bottom:0;width:2px;background:var(--fg);display:none}
-.lane.hidden .n{visibility:hidden}
+.lane .nEnd{position:absolute;top:10px;height:36px;border-radius:6px;background:var(--accent);opacity:.45;width:6px}
+.lane.t .nEnd{background:var(--brass)}
+.lane.hidden .n,.lane.hidden .nEnd{visibility:hidden}
 .lane .cover{position:absolute;inset:0;display:none;place-items:center;color:var(--muted);font-weight:600}
 .lane.hidden .cover{display:grid}
 .answers{display:flex;flex-wrap:wrap;gap:8px}
@@ -79,13 +82,16 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Sound Organization</a>
   <header>
-    <h1>Rhythmic Organization <span class="ver">v5</span></h1>
+    <h1>Rhythmic Organization <span class="ver">v9</span></h1>
     <p class="sub">A random rhythm, 4 clicks, then the same rhythm transformed: retrograde, displaced, inverted, stretched or squeezed, or re-barred. Sing or tap it back, or switch on Test mode and name the transformation.</p>
   </header>
 
   <div class="transport">
     <button id="play" class="primary" type="button">Start</button>
     <button id="next" type="button">New rhythm</button>
+    <button id="cont" type="button" aria-pressed="false">Pause for thought</button>
+    <button id="repA" type="button" hidden>Repeat all</button>
+    <button id="repB" type="button" hidden>Repeat answer</button>
     <span class="hintk">Space starts and stops</span>
   </div>
 
@@ -140,6 +146,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="f" data-rt><label for="bpmHi">Fastest: <b id="bpmHiV">110</b> BPM</label><input id="bpmHi" type="range" min="40" max="160" step="1" value="110"></div>
       <div class="f wide" id="fixBox" hidden><label for="bpm">Tempo: <b id="bpmV">80</b> BPM</label><input id="bpm" type="range" min="40" max="160" step="1" value="80"></div>
       <div class="f check"><label class="chk"><input id="test" type="checkbox">Test mode: hide the transformation and name it</label></div>
+      <div class="f check"><label class="chk"><input id="endDb" type="checkbox" checked>Downbeat at the end of each phrase</label></div>
       <div class="f check"><label class="chk"><input id="gap" type="checkbox" checked>2 beats of silence before each new rhythm, and a louder count</label></div>
       <div class="f check"><label class="chk"><input id="clickUnder" type="checkbox">Soft click under the rhythms</label></div>
     </fieldset>
@@ -154,6 +161,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   </form>
 </div>
 
+<input type="checkbox" id="think" hidden>
 <script src="../sounds.js"></script>
 <script>
 (() => {
@@ -232,14 +240,16 @@ function click(at,strong,soft,loud){ const o=ctx.createOscillator(), g=ctx.creat
 
 // ---------- a round: 4 clicks, rhythm, 4 clicks, transformed — repeated ----------
 let playing=false, timer=0, raf=0, R=null, T=null, tx=null, rep=0, segs=[], nextI=0, events=[], roundEnd=0, waiting=false, score=[0,0];
-function buildRound(t0,isNew){
+function buildRound(t0,isNew,part){ part=part||($("think").checked?"orig":"all"); half=part;
   const beat=60/+$("bpm").value, under=$("clickUnder").checked; events=[]; segs=segs.filter(x=>x.b>t0-1); let t=t0;
   const gap=$("gap").checked, clicks=(label,doGap)=>{ if(gap&&doGap){ segs.push({kind:"count",a:t,b:t+2*beat,label:"…",beat}); t+=2*beat; } for(let i=0;i<4;i++) events.push({t:t+i*beat,k:"click",strong:i===0,loud:gap}); segs.push({kind:"count",a:t,b:t+4*beat,label,beat}); t+=4*beat; };
   const playR=(r,lane,meter)=>{
     r.notes.forEach((n,i)=>{ const nxt=i<r.notes.length-1?r.notes[i+1].t:r.L; events.push({t:t+n.t*beat,k:"note",p:n.p,dur:(nxt-n.t)*beat,acc:n.t===0,lane,i}); });
     if(under||meter) for(let b=0;b<Math.ceil(r.L-1e-9);b++) events.push({t:t+b*beat,k:"click",strong:b%(meter||4)===0,soft:true});
+    if($("endDb").checked) events.push({t:t+r.L*beat,k:"note",p:R.notes[0].p,dur:0.7*beat,acc:true,lane,i:-1});   // land on the next downbeat
     segs.push({kind:lane,a:t,b:t+r.L*beat,L:r.L,beat,r}); t+=r.L*beat; };
-  clicks(isNew?"New rhythm":"Count-in",isNew); playR(R,"o"); clicks("Get ready",false); playR(T,"t",T.meter);
+  if(part!=="trans"){ clicks(isNew?"New rhythm":"Count-in",isNew); playR(R,"o"); }
+  if(part!=="orig"){ clicks("Get ready",false); playR(T,"t",T.meter); }
   events.sort((a,b)=>a.t-b.t); nextI=0; roundEnd=t;
 }
 function newRhythm(){ pickTempo(); R=makeRhythm(); const list=ticked(); tx=list.length?rnd(list):"retro"; T=transform(R,tx); rep=0; drawLanes(); }
@@ -248,7 +258,9 @@ function scheduler(){
   const ahead=ctx.currentTime+LOOKAHEAD();
   while(nextI<events.length && events[nextI].t<ahead){ const e=events[nextI++]; if(e.k==="click") click(e.t,e.strong,e.soft,e.loud); else note(e.t,e.p,e.dur,e.acc); }
   if(nextI>=events.length && !waiting && ctx.currentTime>roundEnd-LOOKAHEAD()){
-    if($("test").checked && !answered){ waiting=true; }                     // wait for an answer before going on
+    if(half==="orig"){ waiting=true; thinking=true; stage="q"; contUI(); }  // pause for thought before the transformation
+    else if($("test").checked && !answered){ waiting=true; }
+    else if($("think").checked){ waiting=true; thinking=true; stage="a"; contUI(); }  // pause again after the answer: no automatic repeats                     // wait for an answer before going on
     else { rep++; let isNew=false; if(rep>=+$("reps").value){ newRhythm(); answered=false; showTest(); isNew=true; } buildRound(roundEnd+0.05,isNew); }
   }
   timer=setTimeout(scheduler,25);
@@ -256,15 +268,16 @@ function scheduler(){
 
 // ---------- display ----------
 function lane(el,r,maxL){
-  el.querySelectorAll(".beat,.n,.head").forEach(x=>x.remove());
+  el.querySelectorAll(".beat,.n,.nEnd,.head").forEach(x=>x.remove());
   const pct=b=>(100*b/maxL)+"%";
   for(let b=0;b<=Math.ceil(r.L);b++){ const d=document.createElement("div"); d.className="beat"+(b%(r.meter||4)===0?" bar":""); d.style.left=pct(Math.min(b,r.L)); el.appendChild(d); }
   r.notes.forEach((n,i)=>{ const nxt=i<r.notes.length-1?r.notes[i+1].t:r.L; const d=document.createElement("div");
     d.className="n"+($("pitch").value==="hilo"?(n.p>=70?" hi":" lo"):""); d.style.left=pct(n.t); d.style.width=`calc(${pct(Math.min(nxt-n.t,1)*0.92)} - 2px)`; el.appendChild(d); });
+  if($("endDb").checked){ const e=document.createElement("div"); e.className="nEnd"; e.style.left=pct(r.L); el.appendChild(e); }
   const h=document.createElement("div"); h.className="head"; el.appendChild(h);
 }
 function drawLanes(){
-  if(!R) return; const maxL=Math.max(R.L,T.L);
+  if(!R) return; const maxL=SC();
   lane($("laneO"),R,maxL); lane($("laneT"),T,maxL);
   $("origInfo").textContent=`${R.L/4} bar${R.L>4?"s":""}`+(showR?` · ${R.notes.length} notes`:"");
   const hide=$("test").checked && !answered;
@@ -279,8 +292,9 @@ function frame(){
   const s=segs.find(x=>now>=x.a && now<x.b);
   const ph=$("phase");
   if(s){ ph.className="phase "+(s.kind==="o"?"orig":s.kind==="t"?"trans":""); ph.textContent=s.kind==="o"?"Rhythm":s.kind==="t"?(($("test").checked&&!answered)?"Transformed":TX_NAMES[tx]):s.label; }
+  else if(thinking){ ph.className="phase"; ph.textContent=stage==="a"?"Repeat, or Next rhythm":(($("test").checked&&!answered)?"Think it through":"Think: "+TX_NAMES[tx])+" · then Continue"; }
   else if(waiting){ ph.className="phase"; ph.textContent="Your answer?"; }
-  [["laneO","o"],["laneT","t"]].forEach(([id,k])=>{ const el=$(id), h=el.querySelector(".head"), r=k==="o"?R:T, maxL=Math.max(R.L,T.L);
+  [["laneO","o"],["laneT","t"]].forEach(([id,k])=>{ const el=$(id), h=el.querySelector(".head"), r=k==="o"?R:T, maxL=SC();
     if(s && s.kind===k){ const beats=(now-s.a)/s.beat; h.style.display="block"; h.style.left=(100*beats/maxL)+"%";
       el.querySelectorAll(".n").forEach((d,i)=>{ const nt=r.notes[i].t, nx=i<r.notes.length-1?r.notes[i+1].t:r.L; d.classList.toggle("on",beats>=nt && beats<Math.min(nx,nt+0.4)); }); }
     else { h.style.display="none"; el.querySelectorAll(".n.on").forEach(d=>d.classList.remove("on")); } });
@@ -289,7 +303,17 @@ function frame(){
 }
 
 // ---------- test mode ----------
-let answered=false, showR=false;
+let answered=false, showR=false, half="all", thinking=false, stage="q";
+function contUI(){ const b=$("cont"), on=$("think").checked; b.setAttribute("aria-pressed",on); b.classList.toggle("primary",thinking);
+  b.classList.toggle("on",on&&!thinking); b.textContent=thinking?(stage==="q"?"Continue":"Next rhythm"):on?"Pause for thought: on":"Pause for thought";
+  $("repA").hidden=!thinking; $("repB").hidden=!(thinking&&stage==="a"); $("repA").textContent=stage==="q"?"Repeat rhythm":"Repeat all"; }
+function go(part,isNew){ thinking=false; waiting=false; contUI(); buildRound(ctx.currentTime+0.1,!!isNew,part); }
+function cont(){ if(!thinking||!playing) return;
+  if(stage==="q") go("trans"); else { newRhythm(); answered=false; showTest(); go("orig",true); } }
+$("repA").addEventListener("click",()=>{ if(thinking&&playing) go(stage==="q"?"orig":"all"); });
+$("repB").addEventListener("click",()=>{ if(thinking&&playing) go("trans"); });
+$("cont").addEventListener("click",()=>{ if(thinking) cont(); else { $("think").checked=!$("think").checked; contUI(); } });
+const SC=()=>Math.max(R.L,T.L)+($("endDb").checked?0.5:0);
 function pickTempo(){ if(!$("rt").checked) return; let lo=+$("bpmLo").value, hi=+$("bpmHi").value; if(lo>hi) [lo,hi]=[hi,lo];
   $("bpm").value=lo+Math.floor(Math.random()*(hi-lo+1)); $("bpmV").textContent=$("bpm").value; $("bpmOut").textContent=$("bpm").value; }
 function rtUI(){ const on=$("rt").checked; document.querySelectorAll("[data-rt]").forEach(e=>e.hidden=!on); $("fixBox").hidden=on; }
@@ -309,7 +333,8 @@ function answer(k,btn){
   $("score").textContent=`${score[0]} / ${score[1]}`;
   btn.classList.add(ok?"right":"wrong"); if(!ok) [...$("answers").children].find(b=>b.dataset.k===tx)?.classList.add("right");
   $("feedback").textContent=ok?"Right!":`It was: ${TX_NAMES[tx]}.`; drawLanes();
-  if(waiting && playing){ setTimeout(()=>{ if(!playing) return; waiting=false; newRhythm(); answered=false; showTest(); buildRound(ctx.currentTime+0.6,true); },1800); }
+  if(waiting && playing && $("think").checked){ thinking=true; stage="a"; contUI(); }
+  else if(waiting && playing){ setTimeout(()=>{ if(!playing) return; waiting=false; newRhythm(); answered=false; showTest(); buildRound(ctx.currentTime+0.6,true); },1800); }
 }
 
 // ---------- transport ----------
@@ -319,7 +344,7 @@ async function start(){
   $("bpmOut").textContent=$("bpm").value; buildRound(ctx.currentTime+0.15,false); scheduler(); frame();
 }
 function stop(){
-  playing=false; waiting=false; clearTimeout(timer); cancelAnimationFrame(raf); $("play").textContent="Start";
+  playing=false; waiting=false; thinking=false; contUI(); clearTimeout(timer); cancelAnimationFrame(raf); $("play").textContent="Start";
   if(master){ const old=master; old.gain.setTargetAtTime(0,ctx.currentTime,.01); setTimeout(()=>old.disconnect(),100); master=null; }
   if(window.MTS){ MTS.wantAwake=false; MTS.keepAwake(false); }
   $("phase").className="phase"; $("phase").textContent="Ready"; $("repOut").textContent="–";
@@ -327,10 +352,13 @@ function stop(){
 }
 $("play").addEventListener("click",()=>playing?stop():start());
 $("next").addEventListener("click",async()=>{ newRhythm(); answered=false; showTest(); if(playing){ stop(); await start(); } });
-document.addEventListener("keydown",e=>{ if(e.code==="Space" && !["SELECT","INPUT"].includes(e.target.tagName)){ e.preventDefault(); playing?stop():start(); } });
+// Space is handled here only; a focused button must not also "click" on Space, or one press acts twice
+document.addEventListener("keydown",e=>{ if(e.code==="Space" && !["SELECT","INPUT"].includes(e.target.tagName)){ e.preventDefault(); if(e.repeat) return; if(e.target.tagName==="BUTTON") e.target.blur(); if(thinking) cont(); else playing?stop():start(); } });
+document.addEventListener("keyup",e=>{ if(e.code==="Space" && e.target.tagName==="BUTTON") e.preventDefault(); });
 $("bpm").addEventListener("input",()=>{ $("bpmV").textContent=$("bpm").value; $("bpmOut").textContent=$("bpm").value; });
 ["bars","grid","density","pitch","retroMode"].forEach(id=>$(id).addEventListener("change",()=>{ newRhythm(); answered=false; showTest(); }));
 document.querySelectorAll(".tx").forEach(c=>c.addEventListener("change",()=>{ if(!ticked().length) c.checked=true; if(!ticked().includes(tx)){ newRhythm(); answered=false; } showTest(); }));
+$("endDb").addEventListener("change",drawLanes);
 $("test").addEventListener("change",()=>{ answered=false; showTest(); });
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && playing && ctx && ctx.state!=="running") ctx.resume(); });
 newRhythm(); showTest();

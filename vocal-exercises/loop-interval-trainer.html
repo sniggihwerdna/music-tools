@@ -59,7 +59,19 @@ canvas{width:100%;height:84px;display:block}
 .bar{height:4px;background:var(--chip);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--accent)}
 
-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+form{display:flex;flex-direction:column;gap:10px}
+details.panel{border:1px solid var(--line);border-radius:14px;background:var(--surface);min-width:0}
+details.panel>summary,details.more>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:13px 16px;min-height:46px}
+details.panel>summary::-webkit-details-marker,details.more>summary::-webkit-details-marker{display:none}
+details.panel>summary b{font-family:var(--display);font-weight:700;font-size:16px}
+details.panel>summary::before,details.more>summary::before{content:"▸";color:var(--muted);transition:transform .15s;display:inline-block}
+details[open]>summary::before{transform:rotate(90deg)}
+.sum{font-size:13px;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details[open]>summary .sum{visibility:hidden}
+.pg{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;padding:0 16px 16px}
+details.more>summary{padding:6px 0;min-height:0;font-size:14px;font-weight:600;color:var(--muted)}
+details.more .sum{font-weight:400;margin-left:6px}
+.moreIn{display:flex;flex-direction:column;gap:10px;padding-top:6px}
 fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;background:var(--surface);min-width:0}
 legend{font-family:var(--display);font-weight:700;font-size:16px;padding:0 6px}
 .f{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -82,6 +94,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .loopRow select{flex:1 1 220px;width:auto}
 button.small{padding:9px 14px;min-height:40px;font-size:14px}
 .loopInfo{font:500 13px var(--mono);color:var(--muted);min-height:1.2em}
+.loopInfo .ok{color:var(--accent);font-family:var(--body);display:block;margin-top:2px}
 .loopInfo .warn{color:var(--brass);font-family:var(--body);display:block;margin-top:2px}
 .loopGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px}
 .loopGrid .f label b{color:var(--fg);font-family:var(--mono);font-weight:600}
@@ -97,7 +110,7 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
   <a href="./" style="display:inline-block;margin:0 0 10px;font:600 14px system-ui,-apple-system,sans-serif;color:#23675B;text-decoration:none">&lsaquo; Vocal Exercises</a>
 
   <header>
-    <h1>Loop Interval Trainer <span style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v5</span></h1>
+    <h1>Loop Interval Trainer <span style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v9</span></h1>
     <p class="sub">Wide-leap interval strings sung over your own drum loops. Each pattern fills 1, 2 or 3 bars of 4/4 so it sits on the groove, or crosses the bar line if you want it to. The tempo comes from the loop.</p>
   </header>
 
@@ -106,15 +119,32 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
     <button id="newNotes" type="button">New notes</button>
   </div>
 
+  <section class="live" aria-live="off">
+    <div class="readout">
+      <div class="stat"><span class="label">BPM</span><b id="bpm">90</b></div>
+      <div class="stat"><span class="label">Repeat</span><b id="repOut">–</b></div>
+      <div class="stat"><span class="label">Step</span><b id="stepOut">–</b></div>
+      <div class="stat"><span class="label">Transposed</span><b id="transOut">+0</b></div>
+      <div class="stat"><span class="label">Length</span><b id="lenOut">–</b></div>
+    </div>
+    <div class="notes" id="notes"></div>
+    <div class="pos" id="pos">&nbsp;</div>
+    <div class="bar"><i id="prog"></i></div>
+  </section>
+
   <section class="loopbox" aria-label="Loop">
-    <h2>Loop</h2>
     <div class="loopRow">
       <select id="loopSel" aria-label="Loop"></select>
-      <button id="loopPreview" class="small" type="button">Preview</button>
+      <button id="loopSetBtn" class="small" type="button" aria-expanded="false">Loop settings</button>
     </div>
+    <div class="f" id="manualBox" hidden style="max-width:200px"><label for="manualBpm">Tempo (no loop)</label><input id="manualBpm" type="number" min="40" max="240" value="90"></div>
+    <details class="more" data-k="loop"><summary hidden>Loop settings<span class="sum" id="sum-loop"></span></summary>
+    <div class="moreIn">
+    <div class="loopRow"><button id="loopPreview" class="small" type="button">Preview</button>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" id="loopRand" style="width:20px;height:20px;accent-color:var(--accent);margin:0">Random loop with each New notes</label></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" id="autoPts" checked style="width:20px;height:20px;accent-color:var(--accent);margin:0">Auto loop points: start on the first hit, exactly whole bars</label>
     <div class="loopInfo" id="loopInfo"></div>
     <div class="loopGrid">
-      <div class="f" id="manualBox" hidden><label for="manualBpm">Tempo (no loop)</label><input id="manualBpm" type="number" min="40" max="240" value="90"></div>
       <div class="f loopOnly"><label for="loopBars">Bars in this loop</label><select id="loopBars"><option>1</option><option selected>2</option><option>4</option><option>8</option></select></div>
       <div class="f loopOnly"><label for="loopMeter">Meter</label><select id="loopMeter"><option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8 (in eighths)</option></select></div>
       <div class="f loopOnly"><label for="nudge">Nudge tempo <b id="nudgeV">0%</b></label><input id="nudge" type="range" min="-10" max="10" step="1" value="0"></div>
@@ -129,26 +159,14 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
       <input id="loopFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.aif,.aiff,.caf" multiple hidden>
     </div>
     <p class="msg" id="loadMsg">Load loop folder: open your loops folder, tap <b>Select</b>, then <b>Select All</b>, then <b>Open</b>. Loops are kept on this device; loops it already has are skipped.</p>
-  </section>
-
-  <section class="live" aria-live="off">
-    <div class="readout">
-      <div class="bpm" id="bpm">90<small>BPM</small></div>
-      <div class="stat"><span class="label">Repeat</span><b id="repOut">–</b></div>
-      <div class="stat"><span class="label">Step</span><b id="stepOut">–</b></div>
-      <div class="stat"><span class="label">Transposed</span><b id="transOut">+0</b></div>
-      <div class="stat"><span class="label">Length</span><b id="lenOut">–</b></div>
-    </div>
-    <div class="notes" id="notes"></div>
-    <div class="pos" id="pos">&nbsp;</div>
-    <div class="bar"><i id="prog"></i></div>
+    </div></details>
   </section>
 
   <form id="opts" autocomplete="off">
-    <fieldset>
-      <legend>Pattern</legend>
+    <details class="panel" data-k="pattern"><summary><b>Pattern settings</b><span class="sum" id="sum-pattern"></span></summary>
+    <div class="pg">
       <div class="f"><label for="patLen">Pattern length</label>
-        <select id="patLen"><option value="4">4 beats (1 bar)</option><option value="8" selected>8 beats (2 bars)</option><option value="12">12 beats (3 bars)</option></select></div>
+        <select id="patLen"></select></div>
       <input type="hidden" id="sub" value="1">
       <div class="f wide"><span class="lab" style="font-size:12.5px;color:var(--muted);font-weight:500">Rhythm feel: each new pattern picks one of the ticked feels at random</span>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 12px;margin-top:4px">
@@ -161,18 +179,18 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
         </div></div>
       <div class="f"><label for="disp">Displace the start by</label>
         <select id="disp"><option value="0" selected>None</option><option value="1">1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option></select></div>
-      <div class="f check"><input id="cross" type="checkbox"><label for="cross">Cross the bar line (advanced): allow lengths like 3, 5, 7 or 11 beats</label></div>
-      <div class="f"><label for="varCount">Notes with different lengths</label><input id="varCount" type="number" min="0" max="32" value="0"></div>
+      <div class="f"><label for="varCount">Notes with different lengths</label><select id="varCount"><option value="0" selected>None</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option></select></div>
+      <div class="f"><label for="odd">Odd lengths: <b id="oddV">normal</b></label><input id="odd" type="range" min="0" max="3" step="1" value="0"></div>
       <div class="f"><label for="lean">Lengths lean: <b id="leanV">even</b></label><input id="lean" type="range" min="-1" max="1" step="0.1" value="0"></div>
-      <div class="f"><label for="space">Breathing space</label>
-        <select id="space"><option value="none">None</option><option value="end" selected>At the end</option><option value="both">End + middle</option></select></div>
+      <div class="f"><label for="space">Breathing spaces</label>
+        <select id="space"><option value="0">None</option><option value="1" selected>1 (at the end)</option><option value="2">2 (middle and end)</option><option value="3">3 (spread out, one at the end)</option></select></div>
       <div class="f"><label for="spaceBeats">Space length</label>
         <select id="spaceBeats"><option value="0.5">½ beat</option><option value="1" selected>1 beat</option><option value="2">2 beats</option><option value="3">3 beats</option><option value="4">4 beats</option></select></div>
       <p class="hint" id="patHint"></p>
-    </fieldset>
+    </div></details>
 
-    <fieldset>
-      <legend>Notes</legend>
+    <details class="panel" data-k="notes"><summary><b>Notes</b><span class="sum" id="sum-notes"></span></summary>
+    <div class="pg">
       <div class="f"><label for="count">Notes in sequence</label><input id="count" type="number" min="1" max="32" value="5"></div>
       <div class="f"><label for="key">Key</label><select id="key"></select></div>
       <div class="f wide"><label for="scale">Scale</label><select id="scale"></select></div>
@@ -183,10 +201,10 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
       <div class="f"><label for="maxStep">Largest step</label>
         <select id="maxStep"><option value="7">5th</option><option value="9">Major 6th</option><option value="11">Major 7th</option><option value="12" selected>Octave</option><option value="14">9th</option><option value="16">10th</option><option value="19">12th</option><option value="24">Two octaves</option></select></div>
       <div class="f check"><input id="noRepeat" type="checkbox" checked><label for="noRepeat">Don't jump straight back to the note before</label></div>
-    </fieldset>
+    </div></details>
 
-    <fieldset>
-      <legend>Climb</legend>
+    <details class="panel" data-k="climb"><summary><b>Climb</b><span class="sum" id="sum-climb"></span></summary>
+    <div class="pg">
       <div class="f"><label for="reps">Plays before moving</label><input id="reps" type="number" min="1" max="64" value="4"></div>
       <div class="f"><label for="steps">Times to move</label><input id="steps" type="number" min="0" max="48" value="11"></div>
       <div class="f wide"><label for="interval">Move by</label><select id="interval"></select></div>
@@ -197,10 +215,10 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
       <div class="f wide"><label for="countOff">Before the notes start</label>
         <select id="countOff"><option value="0">Start right away</option><option value="1" selected>1 bar of the loop</option><option value="2">2 bars of the loop</option></select></div>
       <p class="hint" id="climbHint"></p>
-    </fieldset>
+    </div></details>
 
-    <fieldset>
-      <legend>Sound</legend>
+    <details class="panel" data-k="sound"><summary><b>Sound</b><span class="sum" id="sum-sound"></span></summary>
+    <div class="pg">
       <div class="f wide"><label for="wave">Tone</label>
         <select id="wave">
           <optgroup label="For singing along"><option value="steady" selected>Steady reference (best for matching your voice)</option></optgroup>
@@ -219,7 +237,7 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
       <div class="f"><label for="vol">Note volume</label><input id="vol" type="range" min="0" max="1" step="0.01" value="0.7"></div>
       <div class="f check"><input id="click" type="checkbox"><label for="click">Click on each beat</label></div>
       <div class="f check"><input id="accent" type="checkbox" checked><label for="accent">Accent the first note of each repeat</label></div>
-    </fieldset>
+    </div></details>
   </form>
 
   <p class="foot">No sound on an iPhone? Turn the volume up and tap Play again. Your loops stay on this device (they're never uploaded); after changing devices, tap Load loop folder once.</p>
@@ -296,7 +314,7 @@ const LEN_CHOICES=[0.25,0.5,0.75,1,1.5,2,3,4];     // never more than 4 beats he
 const BASES=[2,1,0.5,1/3,0.25];
 const fmtBeats=b=>{ const r=Math.round(b*12)/12; const m={0.25:"¼",0.5:"½",0.75:"¾",1.5:"1½",2.5:"2½",3.5:"3½"}; const q=Math.round(r*4), qf=["","¼","½","¾"][q%4]; const t=m[r]??((Math.abs(r*4-q)<1e-6&&qf)?((Math.floor(r)||"")+qf):null)??((Math.abs(r*3-Math.round(r*3))<1e-6 && Math.abs(r-Math.round(r))>1e-6)?((Math.floor(r)||"")+(Math.round(r*3)%3===1?"⅓":"⅔")):String(+r.toFixed(2))); return t+(r>1?" beats":" beat"); };
 const patLen=()=>+$("patLen").value;
-function spaceInfo(){ const sp=$("space").value, N=seq.length, n=sp==="none"?0:(sp==="both"&&N>=2?2:1); return {sp,n,mid:(sp==="both"&&N>=2)?Math.floor(N/2):-1}; }
+function spaceInfo(){ const N=seq.length, n=Math.min(+$("space").value||0,Math.max(N,0)); const mids=[]; for(let k=1;k<n;k++) mids.push(Math.floor(N*k/n)); return {n,mids}; }
 function makeLengths(){
   const N=seq.length; fitNote=""; if(!N){ lens=[]; isVar=[]; fillRest=0; return; }
   const L=patLen(), S=spaceInfo(); let sb=+$("spaceBeats").value;
@@ -314,7 +332,11 @@ function makeLengths(){
   if(feel==="off" && leadRest%1){ /* the last note may be cut to a half beat to fit */ }
   else if(N*base>T+1e-9){ const fit=BASES.find(b=>N*b<=T+1e-9); base=fit??T/N; fitNote+=`Shortened the notes so ${N} fit in ${L} beats. `; }
   baseLen=base; lens=Array(N).fill(base); isVar=Array(N).fill(false);
-  const M=clamp(+$("varCount").value||0,0,N), lean=+$("lean").value;
+  const M=clamp(+$("varCount").value||0,0,N), lean=+$("lean").value, odd=+$("odd").value;
+  // how odd the varied lengths can be: normal = whole beats (or the feel's own values), then eighths, sixteenths, or anything at all
+  if(odd===0){ if(feel==="straight"||choices===LEN_CHOICES) choices=[0.5,1,2,3,4]; }
+  else if(odd<3){ const st=odd===1?0.5:0.25; choices=[]; for(let v=st;v<=4+1e-9;v+=st) choices.push(v); }
+  else { choices=[]; for(let k=0;k<14;k++) choices.push(Math.round((0.3+Math.random()*3.7)*100)/100); }
   const order=[...Array(Math.max(0,N-1)).keys()]; for(let i=order.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
   for(const i of order.slice(0,M)){
     const others=lens.reduce((a,b)=>a+b,0)-lens[i];
@@ -368,6 +390,44 @@ function analyze(buf,file){
   if(firstHit>0.08) warn.push(`The first drum hit is ${firstHit.toFixed(2)} s in, so beat 1 may not be at the start.`);
   return {start,end,len,bars,meter,nameBpm,warn};
 }
+// Auto loop points: start on the first drum hit, and make the loop exactly a whole number of bars,
+// using the BPM in the file name if there is one, or the tempo heard in the loop if not.
+function monoOf(buf){ const ch=buf.numberOfChannels, n=buf.length, x=new Float32Array(n); for(let c=0;c<ch;c++){ const d=buf.getChannelData(c); for(let i=0;i<n;i++) x[i]+=d[i]/ch; } return x; }
+function autoPoints(buf,rec,forceBars){
+  const x=monoOf(buf), sr=buf.sampleRate, H=256, nf=Math.floor(x.length/H), r=new Float32Array(nf), fl=new Float32Array(nf);
+  for(let k=0;k<nf;k++){ let a=0; for(let j=0;j<H;j++){ const v=x[k*H+j]; a+=v*v; } r[k]=Math.sqrt(a/H); }
+  let mx=0; for(const v of r) mx=Math.max(mx,v); if(!mx) return null;
+  for(let k=1;k<nf;k++) fl[k]=Math.max(0,r[k]-r[k-1]);
+  // start: the first strong hit, backed up to where it begins to rise
+  let k0=0; while(k0<nf && r[k0]<mx*0.25) k0++; while(k0>0 && fl[k0-1]>mx*0.01) k0--;
+  const start=Math.max(0,k0*H/sr-0.004);
+  let ke=nf-1; while(ke>k0 && r[ke]<mx*0.003) ke--; const avail=Math.max(0.2,(ke+1)*H/sr-start);
+  const meter=rec.meter||4;
+  // the tempo heard in the loop: autocorrelation of the onsets, 70-180 BPM, refined over a bar or two for precision
+  const fps=sr/H, f=fl.subarray(k0), lo=Math.floor(fps*60/180), hi=Math.ceil(fps*60/70); let best=-1, bl=lo;
+  const ac=l=>{ let a=0; for(let i=0;i+l<f.length;i++) a+=f[i]*f[i+l]; return a/Math.max(1,f.length-l); };
+  const peak=l0=>{ const a=ac(l0-1), b=ac(l0), c=ac(l0+1), d=(a-c)/(2*(a-2*b+c)); return l0+(isFinite(d)?clamp(d,-0.5,0.5):0); };
+  for(let l=lo;l<=hi;l++){ const v=ac(l)*(1+0.3*Math.exp(-Math.pow(Math.log2(fps*60/l/110),2)*4)); if(v>best){ best=v; bl=l; } }
+  let beat=peak(bl)/fps; const nbeats=Math.round(avail/beat);
+  for(const m of [meter*2,meter]){ if(m>=nbeats) continue; const L0=Math.round(m*beat*fps); let bb=-1, bk=L0;
+    for(let l=Math.round(L0*0.97);l<=Math.round(L0*1.03);l++){ const v=ac(l); if(v>bb){ bb=v; bk=l; } } beat=peak(bk)/fps/m; break; }
+  const heard=60/beat; let bpm, how;
+  if(rec.nameBpm){ const r=Math.log2(heard/rec.nameBpm), off=Math.abs(r-Math.round(r));
+    if(off<0.05 || nbeats<3){ bpm=rec.nameBpm; how="the BPM in the file name"; }
+    else { bpm=heard; how=`the tempo heard in the loop (the name says ${rec.nameBpm}, but it sounds like ${heard.toFixed(1)})`; } }
+  else { bpm=heard; how="the tempo heard in the loop";
+    // trust the cut length if it is already within a hair of whole bars at that tempo
+    const barsF=avail*bpm/60/meter, nb=[1,2,4,8].reduce((p,q)=>Math.abs(q-barsF)<Math.abs(p-barsF)?q:p);
+    if(Math.abs(barsF/nb-1)<0.004){ bpm=nb*meter*60/avail; how="the cut length"; } }
+  // choosing "bars in this loop" by hand keeps the loop about as long as the file and halves or doubles the tempo to suit
+  if(forceBars){ const left=x.length/sr-start, m=[0.5,1,2].reduce((p,q)=>Math.abs(forceBars*meter*60/(bpm*q)-left)<Math.abs(forceBars*meter*60/(bpm*p)-left)?q:p); if(m!==1){ bpm*=m; how+=m>1?", doubled":", halved"; } }
+  const bars=forceBars||[1,2,4,8].reduce((p,q)=>Math.abs(q*meter*60/bpm-avail)<Math.abs(p*meter*60/bpm-avail)?q:p);
+  const len=bars*meter*60/bpm;
+  return {start,end:start+len,len,bars,bpm,how,moved:start-(rec.start||0),diff:len-(x.length/sr-start)};
+}
+const autoOn=()=>$("autoPts").checked;
+const eff=rec=>(autoOn()&&rec.auto)?{...rec,start:rec.auto.start,end:rec.auto.end,len:rec.auto.len,bars:rec.auto.bars}:rec;
+async function ensureAuto(rec){ if(rec.auto) return; const raw=await decodeAudio(rec.data.slice(0)); const a=autoPoints(raw,rec,rec.forceBars); if(!a) return; rec.auto=a; try{ await dbPut(rec); }catch(e){} }
 let decodeCtx=null;
 function decodeAudio(data){
   if(!decodeCtx){ const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext; decodeCtx=new OC(1,44100,44100); }
@@ -376,31 +436,38 @@ function decodeAudio(data){
     try{ const p=decodeCtx.decodeAudioData(data,ok,bad); if(p&&p.then) p.then(ok,bad); }catch(e){ bad(e); } });
 }
 function processed(rec,raw){   // the loop region with tiny fades so the seam doesn't click
-  const sr=raw.sampleRate, a=Math.floor(rec.start*sr), b=Math.min(raw.length,Math.ceil(rec.end*sr)), n=b-a;
+  const sr=raw.sampleRate, a=Math.floor(rec.start*sr), n=Math.max(1,Math.round((rec.end-rec.start)*sr)), b=Math.min(raw.length,a+n);   // a loop longer than the file is padded with silence
   const out=(ctx||decodeCtx).createBuffer(raw.numberOfChannels,n,sr), fi=Math.round(sr*0.003), fo=Math.round(sr*0.008);
   for(let c=0;c<raw.numberOfChannels;c++){ const src=raw.getChannelData(c).subarray(a,b), d=out.getChannelData(c); d.set(src);
     for(let i=0;i<fi&&i<n;i++) d[i]*=i/fi; for(let i=0;i<fo&&i<n;i++) d[n-1-i]*=i/fo; }
   return out;
 }
 async function loadLoop(rec){
-  if(decoded[rec.id]) return decoded[rec.id];
-  const raw=await decodeAudio(rec.data.slice(0)); return decoded[rec.id]=processed(rec,raw);
+  const key=rec.id+(autoOn()&&rec.auto?"|auto":""); if(decoded[key]) return decoded[key];
+  const raw=await decodeAudio(rec.data.slice(0)); return decoded[key]=processed(eff(rec),raw);
 }
 const cur=()=>loops.find(l=>l.id===$("loopSel").value)||null;
-function loopBpm(rec){ return rec.bars*rec.meter*60/rec.len*(1+(+$("nudge").value)/100); }
+function loopBpm(rec){ const e=eff(rec); return e.bars*e.meter*60/e.len*(1+(+$("nudge").value)/100); }
 function fillLoopSel(keep){
   const sel=$("loopSel"), was=keep??sel.value; sel.textContent="";
   sel.add(new Option(loops.length?"No loop (clicks only)":"No loops yet (clicks only)","none"));
-  loops.slice().sort((a,b)=>a.title.localeCompare(b.title)).forEach(l=>sel.add(new Option(`${l.title} · ${Math.round(l.bars*l.meter*60/l.len)} BPM`,l.id)));
+  loops.slice().sort((a,b)=>a.title.localeCompare(b.title)).forEach(l=>sel.add(new Option(l.title,l.id)));
   sel.value=[...sel.options].some(o=>o.value===was)?was:(loops[0]?sel.options[1].value:"none");
   showLoop();
 }
 function showLoop(){
   const l=cur(); document.querySelectorAll(".loopOnly").forEach(e=>e.hidden=!l); $("manualBox").hidden=!!l;
   if(!l){ $("loopInfo").textContent=loops.length?"":"Load your loops folder to start."; idle(); return; }
-  $("loopBars").value=String(l.bars); $("loopMeter").value=String(l.meter);
+  if(autoOn() && !l.auto){ $("loopInfo").textContent="Finding loop points…"; ensureAuto(l).then(()=>{ if(cur()===l) showLoop(); }); return; }
+  const e=eff(l); $("loopBars").value=String(e.bars); $("loopMeter").value=String(l.meter);
   const meterTxt=l.meter===6?"6/8":l.meter+"/4", bpm=loopBpm(l);
-  $("loopInfo").innerHTML=`${bpm.toFixed(1)} BPM · ${l.bars} bar${l.bars>1?"s":""} of ${meterTxt} · ${l.len.toFixed(2)} s`+(l.nameBpm?` · name says ${l.nameBpm}`:"")+l.warn.map(w=>`<span class="warn">${w}</span>`).join("");
+  let info=`${bpm.toFixed(1)} BPM · ${e.bars} bar${e.bars>1?"s":""} of ${meterTxt} · ${e.len.toFixed(2)} s`+(l.nameBpm?` · name says ${l.nameBpm}`:"");
+  if(autoOn()&&l.auto){ const a=l.auto, bits=[];
+    if(Math.abs(a.moved)>0.01) bits.push(`start moved ${a.moved>0?"later":"earlier"} by ${Math.abs(a.moved).toFixed(2)} s to the first hit`);
+    if(Math.abs(a.diff)>0.01) bits.push(`${a.diff<0?"trimmed":"padded"} ${Math.abs(a.diff).toFixed(2)} s at the end`);
+    info+=`<span class="ok">Auto loop points, from ${a.how}${bits.length?": "+bits.join(", "):": the cut was already right"}.</span>`; }
+  else info+=l.warn.map(w=>`<span class="warn">${w}</span>`).join("");
+  $("loopInfo").innerHTML=info;
   idle();
 }
 async function importFiles(files){
@@ -414,17 +481,19 @@ async function importFiles(files){
       if(f.size>40e6){ skipped.push(`${niceTitle(f.name)}: too large`); continue; }
       const data=await f.arrayBuffer(); const raw=await decodeAudio(data.slice(0)); const a=analyze(raw,f.name);
       if(a.skip){ skipped.push(`${niceTitle(f.name)}: ${a.skip}`); continue; }
-      const rec={id,file:f.name,title:niceTitle(f.name),data,...a,warn:a.warn}; await dbPut(rec); loops.push(rec); decoded[id]=processed(rec,raw); added++; firstNew=firstNew||id;
+      const rec={id,file:f.name,title:niceTitle(f.name),data,...a,warn:a.warn}; rec.auto=autoPoints(raw,rec); await dbPut(rec); loops.push(rec); decoded[id+(autoOn()&&rec.auto?"|auto":"")]=processed(eff(rec),raw); added++; firstNew=firstNew||id;
     }catch(e){ skipped.push(`${niceTitle(f.name)}: ${e&&e.message==="timeout"?"took too long to read":"couldn't be read"}`); }
   }
   fillLoopSel($("loopSel").value==="none"&&firstNew?firstNew:undefined);
   msg.innerHTML=`Added ${added} loop${added===1?"":"s"}`+(dup?`, ${dup} already here`:"")+"."+(skipped.length?`<br>Skipped: ${skipped.join("; ")}.`:"");
 }
 $("loopLoad").addEventListener("click",()=>$("loopFile").click());
+try{ const v=localStorage.getItem("lit-auto"); if(v!=null) $("autoPts").checked=v==="1"; }catch(e){}
+$("autoPts").addEventListener("change",()=>{ try{ localStorage.setItem("lit-auto",$("autoPts").checked?"1":"0"); }catch(e){} if(playing) stop(); showLoop(); });
 $("loopFile").addEventListener("change",e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length) importFiles(fs); });
 $("loopRemove").addEventListener("click",async()=>{ const l=cur(); if(!l) return; if(playing) stop(); await dbDel(l.id); loops=loops.filter(x=>x!==l); delete decoded[l.id]; fillLoopSel("none"); $("loadMsg").textContent=`Removed ${l.title}.`; });
 $("loopSel").addEventListener("change",()=>{ stopPreview(); if(playing){ stop(); } showLoop(); });
-["loopBars","loopMeter"].forEach(id=>$(id).addEventListener("change",async()=>{ const l=cur(); if(!l) return; l.bars=+$("loopBars").value; l.meter=+$("loopMeter").value; l.warn=l.warn.filter(w=>!/Works out to/.test(w)); await dbPut(l); if(playing) stop(); fillLoopSel(l.id); }));
+["loopBars","loopMeter"].forEach(id=>$(id).addEventListener("change",async()=>{ const l=cur(); if(!l) return; l.meter=+$("loopMeter").value; if(autoOn()){ l.forceBars=+$("loopBars").value; l.auto=null; Object.keys(decoded).filter(k=>k.startsWith(l.id)).forEach(k=>delete decoded[k]); } else { l.bars=+$("loopBars").value; l.warn=l.warn.filter(w=>!/Works out to/.test(w)); } await dbPut(l); if(playing) stop(); fillLoopSel(l.id); }));
 // loop sound: volume and a simple 3-band EQ
 let loopChain=null;
 function makeLoopChain(){
@@ -593,7 +662,7 @@ function settings(){
   return {
     reps:clamp(+$("reps").value||1,1,64), steps:clamp(+$("steps").value||0,0,48),
     interval:+$("interval").value, dir:+$("dir").value,
-    bpm: l?loopBpm(l):clamp(+$("manualBpm").value||90,40,240), barBeats: l?l.meter:4, loopBars: l?l.bars:1,
+    bpm: l?loopBpm(l):clamp(+$("manualBpm").value||90,40,240), barBeats: l?l.meter:4, loopBars: l?eff(l).bars:1,
     wave:$("wave").value, len:+$("len").value, connect:$("connect").value, ring:+$("ring").value, glide:+$("glide").value,
     click:$("click").checked, accent:$("accent").checked, after:$("after").value, countBars:+$("countOff").value
   };
@@ -609,7 +678,7 @@ function plan(withCount=true){
   for(let mi=0;mi<moves;mi++) for(let r=0;r<s.reps;r++){
     if(leadRest>0) push({rest:true,which:"lead",len:leadRest,idx:-1,rep:r,move:mi,moves,off:offs[mi]});
     for(let i=0;i<N;i++){
-      if(i===S.mid) push({rest:true,which:"mid",len:spaceUsed,idx:-1,rep:r,move:mi,moves,off:offs[mi]});
+      if(S.mids.includes(i)) push({rest:true,which:"mid"+i,len:spaceUsed,idx:-1,rep:r,move:mi,moves,off:offs[mi]});
       push({len:lens[i],midi:seq[i]+offs[mi],idx:i,rep:r,move:mi,moves,off:offs[mi],first:i===0});
     }
     if(fillRest>0) push({rest:true,which:"fill",len:fillRest,idx:-1,rep:r,move:mi,moves,off:offs[mi]});
@@ -648,13 +717,13 @@ function frame(){
   const beatsIn=(ctx.currentTime-loopT0)/P.beat;
   if(beatsIn>=0){ const bb=P.s.barBeats, loopB=bb*P.s.loopBars, bar=Math.floor(beatsIn/bb)%P.s.loopBars+1, bt=Math.floor(beatsIn)%bb+1;
     let txt=`Loop bar <b>${bar}</b> of ${P.s.loopBars} · beat <b>${bt}</b>`;
-    const L=patLen(); if(L%bb){ const intoPat=((beatsIn-(t0-loopT0+P.lead)/P.beat)%L+L)%L, patStartBeat=beatsIn-intoPat; let k=0; while(k<200 && (Math.round(patStartBeat+L*k)%bb)) k++; const beatsLeft=patStartBeat+L*k-beatsIn; txt+=` · pattern meets beat 1 again in ${Math.max(1,Math.ceil(beatsLeft/bb))} bar${Math.ceil(beatsLeft/bb)>1?"s":""}`; }
+    const L=patLen(); if(L%bb){ const intoPat=((beatsIn-(t0-loopT0+P.lead)/P.beat)%L+L)%L, patStartBeat=beatsIn-intoPat; let k=0; while(k<200){ const v=patStartBeat+L*k; if(Math.abs(v-Math.round(v))<1e-6 && Math.round(v)%bb===0) break; k++; } const beatsLeft=patStartBeat+L*k-beatsIn; txt+=` · pattern meets beat 1 again in ${Math.max(1,Math.ceil(beatsLeft/bb))} bar${Math.ceil(beatsLeft/bb)>1?"s":""}`; }
     $("pos").innerHTML=txt; }
   raf=requestAnimationFrame(frame);
 }
 function showEvent(e,now){
   const key=e.move+"/"+e.rep+"/"+e.idx+"/"+(e.which||""); if(key===lastKey) return; lastKey=key;
-  $("bpm").firstChild.nodeValue=(Math.round(P.s.bpm*10)/10);
+  $("bpm").textContent=Math.round(P.s.bpm);
   $("repOut").textContent=`${e.rep+1} / ${P.s.reps}`; $("stepOut").textContent=`${e.move+1} / ${e.moves}`;
   $("transOut").textContent=(e.off>=0?"+":"")+e.off; renderNotes(e.off,e.idx,e.rest?e.which:null);
   $("prog").style.width=(100*now/P.total).toFixed(1)+"%";
@@ -663,7 +732,7 @@ function renderNotes(off=0,on=-1,restOn=null){
   const box=$("notes"); box.textContent=""; const S=spaceInfo(), N=seq.length;
   const chip=(w,label)=>{ const d=document.createElement("span"); d.className="note breath"+(restOn===w?" on":""); d.textContent=label; box.appendChild(d); };
   if(N&&leadRest>0) chip("lead","rest "+fmtBeats(leadRest).replace(" beats","").replace(" beat",""));
-  seq.forEach((m,i)=>{ if(i===S.mid) chip("mid","breathe");
+  seq.forEach((m,i)=>{ if(S.mids.includes(i)) chip("mid"+i,"breathe");
     const d=document.createElement("span"); d.className="note"+(i===on?" on":""); d.textContent=nameOf(m+off);
     if(isVar[i]||baseLen!==1){ const sm=document.createElement("small"); sm.textContent=fmtBeats(lens[i]); d.appendChild(sm); }
     box.appendChild(d); });
@@ -687,25 +756,33 @@ function stop(){
   keepAwake(false); mono=null; $("play").textContent="Play"; $("prog").style.width="0%"; $("pos").innerHTML="&nbsp;"; lastKey=""; renderNotes(0,-1); idle();
 }
 $("play").addEventListener("click",()=>playing?stop():start());
-$("newNotes").addEventListener("click",()=>{ makeNotes(); if(playing){ stop(); start(); } else { renderNotes(); idle(); } });
+function randomLoop(){ if(!$("loopRand").checked) return; const others=loops.filter(l=>l.id!==$("loopSel").value); if(!others.length) return;
+  stopPreview(); $("loopSel").value=others[Math.floor(Math.random()*others.length)].id; showLoop(); }
+try{ $("loopRand").checked=localStorage.getItem("lit-loopRand")==="1"; }catch(e){}
+$("loopRand").addEventListener("change",()=>{ try{ localStorage.setItem("lit-loopRand",$("loopRand").checked?"1":"0"); }catch(e){} });
+$("newNotes").addEventListener("click",()=>{ randomLoop(); makeNotes(); if(playing){ stop(); start(); } else { renderNotes(); idle(); } });
 ["count","key","scale","low","high","noRepeat","minStep","maxStep"].forEach(id=>$(id).addEventListener("change",()=>{ makeNotes(); if(playing){stop();start();} else {renderNotes(); idle();} }));
 ["patLen","disp","varCount","lean","space","spaceBeats"].forEach(id=>$(id).addEventListener("change",()=>{ makeLengths(); if(playing){stop();start();} else {renderNotes(); idle();} }));
 ["reps","steps","interval","dir","wave","len","connect","ring","glide","click","accent","after","countOff","manualBpm"].forEach(id=>$(id).addEventListener("change",()=>{ if(playing){stop();start();} else idle(); }));
-// pattern lengths: 4/8/12, or any length from 3 to 12 when crossing the bar line
+// pattern lengths: 4, and 8 to 12 in half beats; lengths that are not whole bars cross the bar line
 function fillPatLen(){ const sel=$("patLen"), was=+sel.value||8; sel.textContent="";
-  const list=$("cross").checked?[3,4,5,6,7,8,9,10,11,12]:[4,8,12];
-  list.forEach(v=>sel.add(new Option(v+" beats"+(v%4===0?` · ${v/4} bar${v>4?"s":""}`:""),v)));
+  const list=[4]; for(let v=8;v<=12;v+=0.5) list.push(v);
+  const nm=v=>(Math.floor(v)+(v%1?"½":""));
+  list.forEach(v=>sel.add(new Option(nm(v)+" beats"+(v%4===0?` · ${v/4} bar${v>4?"s":""}`:" · crosses the bar line"),v,v===8)));
   sel.value=String(list.includes(was)?was:8); }
-$("cross").addEventListener("change",()=>{ fillPatLen(); makeLengths(); if(playing){stop();start();} else {renderNotes(); idle();} });
+const ODD=["normal (whole beats)","eighths","sixteenths","anything (random)"];
+$("odd").addEventListener("input",()=>{ $("oddV").textContent=ODD[+$("odd").value]; });
+$("odd").addEventListener("change",()=>{ makeLengths(); if(playing){stop();start();} else {renderNotes(); idle();} });
+$("oddV").textContent=ODD[0];
 const leanLabel=()=>{ const v=+$("lean").value; $("leanV").textContent=Math.abs(v)<0.05?"even":(v<0?"shorter":"longer")+(Math.abs(v)>0.6?", strongly":""); };
 $("lean").addEventListener("input",leanLabel);
-$("count").addEventListener("change",()=>{ $("varCount").max=clamp(+$("count").value||1,1,32); });
+
 
 function fmtTime(s){ const m=Math.floor(s/60), r=Math.round(s%60); return m+":"+String(r).padStart(2,"0"); }
 const gcd=(a,b)=>b<1e-9?a:gcd(b,a%b);
 function idle(){
   const p=plan(true); const s=p.s;
-  $("bpm").firstChild.nodeValue=(Math.round(s.bpm*10)/10);
+  $("bpm").textContent=Math.round(s.bpm);
   $("repOut").textContent=`– / ${s.reps}`; const moves=s.dir===0?s.steps*2+1:s.steps+1;
   $("stepOut").textContent=`– / ${moves}`; $("transOut").textContent="+0"; $("lenOut").textContent=p.ev.length?fmtTime(p.total):"–";
   if(seq.length){ const top=Math.max(...seq)+(s.dir===-1?0:s.steps*s.interval), bot=Math.min(...seq)-(s.dir===-1?s.steps*s.interval:0);
@@ -722,6 +799,30 @@ window.addEventListener("pageshow",ev=>{ if(ev.persisted && !playing){ applyDefa
 
 fillPatLen(); leanLabel(); makeNotes(); renderNotes();
 dbAll().then(all=>{ loops=all; fillLoopSel(); }).catch(()=>{ fillLoopSel(); $("loadMsg").textContent="This browser can't store loops here; they'll need loading each visit."; });
+})();
+
+// ---------- folding panels: one-line summaries, remembered open/closed ----------
+(()=>{
+  const $=id=>document.getElementById(id), txt=id=>{ const e=$(id); return e&&e.selectedOptions?e.selectedOptions[0]?.text??"":e?e.value:""; };
+  function sums(){
+    const feels=[...document.querySelectorAll(".feelc")].filter(c=>c.checked).map(c=>c.parentElement.textContent.trim());
+    const nsp=+$("space").value, sp=nsp?`${nsp} × ${txt("spaceBeats")} space`:"no space";
+    $("sum-pattern").textContent=[txt("patLen").replace(/ \(.*\)/,""), feels.length>2?`${feels.length} feels`:feels.join(" + "), sp, +$("disp").value?`displaced ${txt("disp")}`:""].filter(Boolean).join(" · ");
+    $("sum-notes").textContent=`${$("count").value} notes · ${txt("key")} ${txt("scale")} · ${txt("low")}–${txt("high")} · ${txt("minStep")} to ${txt("maxStep")}`;
+    $("sum-climb").textContent=`${$("reps").value}× each · ${$("steps").value} moves by ${txt("interval")} · ${txt("dir").toLowerCase()}`;
+    $("sum-sound").textContent=[txt("wave"), txt("connect").replace(/ \(.*\)|,.*$/,"")].join(" · ");
+    const lb=$("loopBars"); $("sum-loop").textContent=document.querySelector(".loopOnly:not([hidden])")&&lb?`${lb.value} bar${lb.value>1?"s":""} · ${txt("loopMeter")} · vol ${$("lvolV").textContent}`:"";
+  }
+  let open={}; try{ open=JSON.parse(localStorage.getItem("lit-open")||"{}"); }catch(e){}
+  document.querySelectorAll("details[data-k]").forEach(d=>{ 
+    d.addEventListener("toggle",()=>{ open[d.dataset.k]=d.open; try{ localStorage.setItem("lit-open",JSON.stringify(open)); }catch(e){} }); });
+  document.addEventListener("change",sums); document.addEventListener("input",sums);
+  $("loopSel").addEventListener("change",()=>setTimeout(sums,50));
+  $("loopLoad").addEventListener("click",()=>{ document.querySelector('details[data-k="loop"]').open=true; });
+  const ld=document.querySelector('details[data-k="loop"]'), lb=$("loopSetBtn");
+  const lbUI=()=>{ lb.setAttribute("aria-expanded",ld.open); lb.textContent=ld.open?"Close loop settings":"Loop settings"; };
+  lb.addEventListener("click",()=>{ ld.open=!ld.open; lbUI(); }); ld.addEventListener("toggle",lbUI);
+  setTimeout(sums,300); setTimeout(()=>{ sums(); if($("loopSel").value==="none" && !open.loopSeen){ document.querySelector('details[data-k="loop"]').open=true; } },1500);
 })();
 </script>
 <script>if("serviceWorker" in navigator) navigator.serviceWorker.register("../sw.js").catch(()=>{});</script>

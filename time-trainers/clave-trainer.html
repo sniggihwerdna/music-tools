@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Music Tools">
+<meta name="theme-color" content="#23675B">
+<title>Clave Trainer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: transport, a two-row grid (clave / rhythm) with a playhead, then the settings */
+:root{
+  --bg:#F2F4F6; --surface:#FFFFFF; --fg:#16202A; --muted:#5B6875; --line:#D6DDE4;
+  --accent:#23675B; --accent-fg:#FFFFFF; --brass:#B9812A; --chip:#E7ECF0;
+  --display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body:"Instrument Sans", "Helvetica Neue", system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){ :root{
+  --bg:#0F1418; --surface:#172027; --fg:#E5EAEE; --muted:#92A0AC; --line:#2A353F;
+  --accent:#5FB3A3; --accent-fg:#0C1A17; --brass:#E2B157; --chip:#212C35; color-scheme:dark } }
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:20px 48px}
+.wrap{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,6vw,36px);line-height:1.05;margin:0;letter-spacing:-.01em}
+.ver{font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.sub{color:var(--muted);margin:4px 0 0;max-width:62ch}
+.transport{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:600 15px/1 var(--body);border-radius:999px;padding:13px 20px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;min-height:46px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);min-width:120px}
+button.small{padding:8px 14px;min-height:36px;font-size:13.5px}
+.hintk{font-size:12.5px;color:var(--muted)}
+.live{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.status{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.stat{display:flex;flex-direction:column;gap:2px} .stat b{font:600 16px var(--mono)}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.rowLab{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:4px}
+.rowLab b{font-family:var(--display);font-size:15px;color:var(--fg)}
+.lane{position:relative;height:44px;border-radius:10px;background:var(--chip);overflow:hidden}
+.lane .tick{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.lane .tick.beat{background:var(--muted);opacity:.45}
+.lane .tick.bar{width:2px;background:var(--fg);opacity:.5}
+.lane .hit{position:absolute;top:9px;width:12px;height:26px;border-radius:5px;background:var(--accent)}
+.lane.r .hit{background:var(--brass)}
+.lane .hit.soft{top:15px;height:14px}
+.lane .hit.tri{border-radius:50%;width:12px;height:12px;top:16px}
+.lane.r .hit.cyc{background:var(--accent);box-shadow:0 0 0 2px var(--brass) inset}
+.lane .hit.on{box-shadow:0 0 0 3px var(--fg)}
+.lane .head{position:absolute;top:0;bottom:0;width:2px;background:var(--fg);display:none}
+.lane.hidden .hit{visibility:hidden}
+.lane .cover{position:absolute;inset:0;display:none;place-items:center;color:var(--muted);font-weight:600}
+.lane.hidden .cover{display:grid}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin:0;display:grid;align-content:start;grid-template-columns:1fr 1fr;gap:10px 12px;background:var(--surface);min-width:0}
+legend{font-family:var(--display);font-weight:700;font-size:16px;padding:0 6px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0} .f.wide{grid-column:1/-1}
+.f label{font-size:12.5px;color:var(--muted);font-weight:500}
+.f label b{color:var(--fg);font-family:var(--mono);font-weight:600}
+select{font:500 15px var(--body);padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%;min-height:42px}
+.ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+.chk{display:flex;align-items:center;gap:9px;font-size:14px;cursor:pointer;grid-column:1/-1}
+.chk input{width:20px;height:20px;accent-color:var(--accent);margin:0;flex:none}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.hint{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Time Trainers</a>
+  <header>
+    <h1>Clave Trainer <span class="ver">v3</span></h1>
+    <p class="sub">The clave as a click, with a second rhythm layered over it. Slide from simple to complex and from sparse to dense, and hold the clave while the other part moves around it.</p>
+  </header>
+
+  <div class="transport">
+    <button id="play" class="primary" type="button">Start</button>
+    <button id="next" type="button">New rhythm</button>
+    <span class="hintk">Space starts and stops · N for a new rhythm</span>
+  </div>
+
+  <section class="live">
+    <div class="status">
+      <div class="stat"><span class="label">♩ BPM</span><b id="bpmOut">90</b></div>
+      <div class="stat"><span class="label">Loop</span><b id="loopOut">–</b></div>
+      <div class="stat"><span class="label">Hits</span><b id="hitsOut">–</b></div>
+      <button id="showBtn" class="small" type="button" style="margin-left:auto">Hide rhythm</button>
+    </div>
+    <div>
+      <div class="rowLab"><b id="claveName">Clave</b><span id="claveInfo"></span></div>
+      <div class="lane c" id="laneC"></div>
+    </div>
+    <div>
+      <div class="rowLab"><b>Rhythm</b><span id="rInfo"></span></div>
+      <div class="lane r" id="laneR"><div class="cover">Hidden: listen for it</div></div>
+    </div>
+  </section>
+
+  <form id="opts" autocomplete="off" onsubmit="return false">
+    <fieldset>
+      <legend>Clave and rhythm</legend>
+      <div class="f"><label for="clave">Clave</label>
+        <select id="clave">
+          <option value="son32" selected>Son 3-2</option><option value="son23">Son 2-3</option>
+          <option value="rum32">Rumba 3-2</option><option value="rum23">Rumba 2-3</option>
+          <option value="bossa">Bossa nova</option>
+        </select></div>
+      <div class="f"><label for="loop">Rhythm loop</label>
+        <select id="loop"><option value="4" selected>1 bar, repeated</option><option value="8">2 bars</option>
+          <optgroup label="Over the bar line"><option value="3">3 beats</option><option value="5">5 beats</option><option value="6">6 beats</option><option value="7">7 beats</option><option value="2.5">2½ beats</option><option value="3.5">3½ beats</option><option value="4.5">4½ beats</option></optgroup></select></div>
+      <div class="f wide"><label for="cx">Rhythm: <b id="cxV">simple</b></label><input id="cx" type="range" min="0" max="1" step="0.05" value="0.25"><div class="ends"><span>Simple</span><span>Complex</span></div></div>
+      <div class="f wide"><label for="dn">Rhythm: <b id="dnV">medium</b></label><input id="dn" type="range" min="0" max="1" step="0.05" value="0.4"><div class="ends"><span>Sparse</span><span>Dense</span></div></div>
+      <div class="f"><label for="every">New rhythm</label>
+        <select id="every"><option value="0">Only when I ask</option><option value="4">Every 4 loops</option><option value="8" selected>Every 8 loops</option><option value="16">Every 16 loops</option></select></div>
+      <div class="f wide"><label for="bpm">Tempo: <b id="bpmV">90</b> BPM</label><input id="bpm" type="range" min="40" max="200" step="1" value="90"></div>
+      <label class="chk"><input id="pitched" type="checkbox" checked>Several pitches in the rhythm (the first note of each cycle is highest)</label>
+      <label class="chk"><input id="alone" type="checkbox" checked>Clave alone for the first loop</label>
+      <label class="chk"><input id="pulse" type="checkbox">Quarter-note pulse underneath</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Sound</legend>
+      <div class="f"><label for="cSound">Clave sound</label>
+        <select id="cSound"><option value="click" selected>Click</option><option value="wood">Wood claves</option></select></div>
+      <div class="f"><label for="rSound">Rhythm sound</label>
+        <select id="rSound">
+          <option value="low" selected>Low click</option><option value="cowbell">Cowbell</option><option value="conga">Conga</option>
+          <option value="shaker">Shaker</option><option value="kit">Drum kit</option><option value="piano">Piano, one note</option><option value="chords">Piano chords</option>
+        </select></div>
+      <div class="f wide"><label for="cVol">Clave volume: <b id="cVolV">80%</b></label><input id="cVol" type="range" min="0" max="1.5" step="0.01" value="0.8"></div>
+      <div class="f wide"><label for="rVol">Rhythm volume: <b id="rVolV">80%</b></label><input id="rVol" type="range" min="0" max="1.5" step="0.01" value="0.8"></div>
+      <p class="hint">Turn the clave down to zero to check whether you're still feeling it under the rhythm.</p>
+    </fieldset>
+  </form>
+</div>
+
+<script src="../sounds.js"></script>
+<script>
+(() => {
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const LOOKAHEAD=()=>document.hidden?8:0.2;
+// clave hits as 16th-note positions in one 4/4 bar
+const CLAVES={son32:{n:"Son 3-2",h:[0,3,6,10,12]}, son23:{n:"Son 2-3",h:[2,4,8,11,14]}, rum32:{n:"Rumba 3-2",h:[0,3,7,10,12]}, rum23:{n:"Rumba 2-3",h:[2,4,8,11,15]}, bossa:{n:"Bossa nova",h:[0,3,6,10,13]}};
+
+// ---------- the rhythm: positions in beats over the loop ----------
+// Simple favours strong beats and 8ths; complex favours off-beats, 16ths and (near the top) quarter-note triplets.
+function weight(i){ return i===0?5:i%16===0?4.5:i%4===0?4:i%2===0?2:1; }   // i in 16ths from the start of the rhythm
+let R=[], clave=[], Rlen=0, rStart=0;   // rStart: the beat (counted from Start) where the rhythm's cycles begin
+function claveHits(){ return CLAVES[$("clave").value].h.map(s=>s/2); }   // the clave always spans 2 bars of 4/4, in 8ths; in beats
+function makeRhythm(){
+  // the rhythm is L beats long and repeats; when L isn't 4 or 8 it drifts across the bar line against the 2-bar clave
+  const beats=+$("loop").value, bars=beats/4, G=Math.round(16*bars), cx=+$("cx").value, dn=+$("dn").value;
+  const cl=new Set(beats%4===0?claveHits().map(b=>Math.round(b*4)%G):[]);
+  const slots=[]; for(let i=0;i<G;i++){ const w=weight(i);
+    if(cx<0.3 && w===1) continue;                       // simple: no 16ths
+    if(beats>4 && cx<0.15 && w<4) continue;            // very simple in 2 bars: beats only
+    const k=1.6*(1-2*cx); let a=Math.exp(k*(w-2.5));
+    if(cl.has(i)) a*= cx<0.5?1.6:0.5;                   // simple leans on the clave; complex plays against it
+    slots.push({i,a}); }
+  const n=clamp(Math.round(2+dn*(Math.min(slots.length,G*0.75)-2)),1,slots.length), pick=[];
+  for(let j=0;j<n;j++){ let sum=slots.reduce((s,x)=>s+x.a,0), u=Math.random()*sum, k=0; while(k<slots.length-1 && u>slots[k].a){ u-=slots[k].a; k++; } pick.push(slots[k].i); slots.splice(k,1); }
+  let hits=pick.map(i=>({t:i/4,acc:weight(i)>=4,tri:false}));
+  // near the complex end, one or two spans of two beats become quarter-note triplets
+  if(cx>0.7){ const spans=Math.random()<(cx-0.7)*3?(bars===2&&Math.random()<0.5?2:1):0;
+    for(let s=0;s<spans;s++){ const st=2*Math.floor(Math.random()*Math.floor(beats/2)); if(st+2>beats) break; hits=hits.filter(h=>h.t<st||h.t>=st+2);
+      for(let k=0;k<3;k++) if(k===0||Math.random()<0.4+dn*0.6) hits.push({t:st+k*2/3,acc:k===0,tri:true}); } }
+  hits.sort((a,b)=>a.t-b.t);
+  // pitches: the cycle's first note is home (highest), the rest move around a minor pentatonic below it
+  const PS=[60,63,65,67,70]; let last=2;
+  hits.forEach((h,i)=>{ if(i===0){ h.p=72; return; } last=clamp(last+[-2,-1,1,2][Math.floor(Math.random()*4)],0,PS.length-1); h.p=PS[last]; });
+  R=hits; Rlen=hits.length; clave=claveHits();
+  if(playing) rStart=8*loopN; else rStart=$("alone").checked?8:0;   // a new rhythm starts its cycle on the next clave loop
+  draw();
+}
+
+// ---------- sound ----------
+let ctx=null, cBus=null, rBus=null, comp=null;
+async function ensureAudio(){
+  if(window.MTS){ try{ await MTS.start(); }catch(e){} }
+  if(!ctx){ ctx=(window.MTS&&MTS.ctx)||new (window.AudioContext||window.webkitAudioContext)();
+    comp=ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
+    cBus=ctx.createGain(); cBus.gain.value=+$("cVol").value; cBus.connect(comp);
+    rBus=ctx.createGain(); rBus.gain.value=+$("rVol").value; rBus.connect(comp); }
+  if(ctx.state!=="running") await ctx.resume();
+}
+function env(g,at,pk,dec){ g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(pk,at+0.002); g.gain.exponentialRampToValueAtTime(0.0001,at+dec); }
+function tone(at,type,f,pk,dec,dest,f2){ const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f,at); if(f2) o.frequency.exponentialRampToValueAtTime(f2,at+dec*0.6); env(g,at,pk,dec); o.connect(g); g.connect(dest); o.start(at); o.stop(at+dec+0.02); }
+let noiseBuf=null; function noise(at,hp,pk,dec,dest){ if(!noiseBuf){ noiseBuf=ctx.createBuffer(1,ctx.sampleRate*0.3,ctx.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  const s=ctx.createBufferSource(), f=ctx.createBiquadFilter(), g=ctx.createGain(); s.buffer=noiseBuf; f.type="highpass"; f.frequency.value=hp; env(g,at,pk,dec); s.connect(f); f.connect(g); g.connect(dest); s.start(at); s.stop(at+dec+0.02); }
+function claveSound(at){ if($("cSound").value==="wood"){ tone(at,"sine",2500,0.6,0.06,cBus); tone(at,"triangle",5000,0.12,0.02,cBus); } else tone(at,"square",1900,0.22,0.03,cBus); }
+const CHORDS=[[60,63,67,70],[58,62,65,69],[56,60,63,67],[55,59,62,65]];
+let chordIx=0;
+function rhythmSound(at,acc,beat,p){ const v=acc?1:0.7, s=$("rSound").value, m=window.MTS&&MTS.ctx===ctx, rt=p==null?1:Math.pow(2,(p-66)/12);
+  switch(s){
+    case "low": tone(at,"sine",700*rt,0.5*v,0.05,rBus); tone(at,"square",1400*rt,0.05*v,0.015,rBus); break;
+    case "cowbell": { const f=ctx.createBiquadFilter(), g=ctx.createGain(); f.type="bandpass"; f.frequency.value=800*rt; f.Q.value=2; env(g,at,0.5*v,0.25);
+      [540*rt,800*rt].forEach(fr=>{ const o=ctx.createOscillator(); o.type="square"; o.frequency.value=fr; o.connect(f); o.start(at); o.stop(at+0.27); }); f.connect(g); g.connect(rBus); break; }
+    case "conga": tone(at,"sine",(p==null?(acc?330:250):280*rt),0.8*v,0.22,rBus,(p==null?(acc?220:180):190*rt)); noise(at,2000,0.08*v,0.02,rBus); break;
+    case "shaker": noise(at,5000,(acc?0.35:0.22),0.06,rBus); break;
+    case "kit": if(m){ const nm=beat%4===0?"kick":acc?"snare":"hihat"; if(MTS.drum(nm,at,v,rBus)) break; }
+      if(beat%4===0) tone(at,"sine",110,0.9,0.25,rBus,45); else if(acc) noise(at,1500,0.5,0.12,rBus); else noise(at,7000,0.25,0.04,rBus); break;
+    case "piano": { const mi=p==null?(acc?67:63):p; if(m && MTS.piano(mi,at,0.25,0.7*v,rBus)) break; tone(at,"triangle",440*Math.pow(2,(mi-69)/12),0.35*v,0.3,rBus); break; }
+    case "chords": { const ch=CHORDS[chordIx%CHORDS.length]; if(m && MTS.chord(ch,at,0.2,0.55*v,rBus).length) break; ch.forEach(n=>tone(at,"triangle",440*Math.pow(2,(n-69)/12),0.12*v,0.25,rBus)); break; }
+  } }
+function pulseSound(at,bar){ tone(at,"sine",bar?1000:800,bar?0.18:0.1,0.03,cBus); }
+$("cVol").addEventListener("input",()=>{ $("cVolV").textContent=Math.round($("cVol").value*100)+"%"; if(cBus) cBus.gain.setTargetAtTime(+$("cVol").value,ctx.currentTime,.02); });
+$("rVol").addEventListener("input",()=>{ $("rVolV").textContent=Math.round($("rVol").value*100)+"%"; if(rBus) rBus.gain.setTargetAtTime(+$("rVol").value,ctx.currentTime,.02); });
+
+// ---------- scheduling: one loop at a time, read fresh each loop so changes land on the next loop ----------
+let playing=false, timer=0, raf=0, loopT=0, loopN=0, sinceNew=0, ev=[], ei=0, cur=null, loops=[];
+function beatDur(){ return 60/+$("bpm").value; }
+function windowHits(n){ const L=+$("loop").value, rel0=8*n-rStart, out=[]; if(rel0+8<=0||!R.length) return out;
+  for(let k=Math.floor(rel0/L)-1;k*L<rel0+8;k++) R.forEach((h,i)=>{ const gb=k*L+h.t; if(gb>=Math.max(0,rel0)-1e-9 && gb<rel0+8-1e-9) out.push({...h,t:gb-rel0,cyc:i===0}); });
+  return out.sort((a,b)=>a.t-b.t); }
+function buildLoop(t0){
+  const beats=8, b=beatDur(), first=loopN===0&&$("alone").checked;
+  const e=[]; clave.forEach(t=>e.push({t:t0+t*b,k:"c"}));
+  const wh=first?[]:windowHits(loopN);
+  wh.forEach(h=>e.push({t:t0+h.t*b,k:"r",acc:h.acc||h.cyc,beat:Math.round(h.t*4),p:$("pitched").checked?h.p:null}));
+  if($("pulse").checked) for(let i=0;i<beats;i++) e.push({t:t0+i*b,k:"p",bar:i%4===0});
+  e.sort((x,y)=>x.t-y.t); loops.push({t0,t1:t0+beats*b,beats,alone:first,n:loopN,wh}); loops=loops.filter(l=>l.t1>ctx.currentTime-1);
+  ev=e; ei=0; loopT=t0+beats*b; loopN++;
+}
+function scheduler(){
+  if(!playing) return; const ahead=ctx.currentTime+LOOKAHEAD();
+  while(ei<ev.length && ev[ei].t<ahead){ const e=ev[ei++]; if(e.k==="c") claveSound(e.t); else if(e.k==="p") pulseSound(e.t,e.bar); else rhythmSound(e.t,e.acc,e.beat,e.p); }
+  if(ei>=ev.length && loopT<ahead){
+    const every=+$("every").value; if(loopN>1||!$("alone").checked) sinceNew++;
+    if(every && sinceNew>=every){ makeRhythm(); sinceNew=0; chordIx++; }
+    buildLoop(loopT); }
+  timer=setTimeout(scheduler,25);
+}
+function frame(){
+  if(!playing) return; const now=ctx.currentTime, l=loops.find(x=>now>=x.t0&&now<x.t1);
+  if(l){ const ph=(now-l.t0)/(l.t1-l.t0), beatsIn=ph*l.beats;
+    ["laneC","laneR"].forEach(id=>{ const el=$(id), h=el.querySelector(".head"); h.style.display="block"; h.style.left=(ph*100)+"%";
+      el.querySelectorAll(".hit").forEach(d=>{ const t=+d.dataset.t; d.classList.toggle("on",beatsIn>=t&&beatsIn<t+0.18&&!(id==="laneR"&&l.alone)); }); });
+    $("loopOut").textContent=l.alone?"clave alone":String(l.n+1);
+    if(l.n!==shownN){ shownN=l.n; lane($("laneR"),l.wh,8,true); } }
+  raf=requestAnimationFrame(frame);
+}
+
+// ---------- display ----------
+let showR=true, shownN=-1;
+function lane(el,hits,beats,isR){
+  el.querySelectorAll(".tick,.hit,.head").forEach(x=>x.remove());
+  for(let i=0;i<=beats*4;i++){ if(i%2) continue; const d=document.createElement("div"); d.className="tick"+(i%16===0?" bar":i%4===0?" beat":""); d.style.left=(100*i/(beats*4))+"%"; el.appendChild(d); }
+  hits.forEach(h=>{ const d=document.createElement("div"); const t=isR?h.t:h; d.className="hit"+(isR&&!h.acc&&!h.cyc?" soft":"")+(isR&&h.tri?" tri":"")+(isR&&h.cyc?" cyc":""); d.style.left=`${100*t/beats}%`; d.dataset.t=t; el.appendChild(d); });
+  const hd=document.createElement("div"); hd.className="head"; el.appendChild(hd);
+}
+function draw(){
+  const beats=8; lane($("laneC"),clave,beats,false); lane($("laneR"),windowHits(Math.max(0,Math.ceil(rStart/8))),beats,true); shownN=-1;
+  $("laneR").classList.toggle("hidden",!showR); $("showBtn").textContent=showR?"Hide rhythm":"Show rhythm";
+  $("claveName").textContent=CLAVES[$("clave").value].n+" clave";
+  $("claveInfo").textContent="2 bars";
+  const L=+$("loop").value, Ltxt=(Math.floor(L)+(L%1?"½":""));
+  $("hitsOut").textContent=Rlen+" per cycle"; $("rInfo").textContent=(L===4?"1 bar, repeated":L===8?"2 bars":`${Ltxt} beats, over the bar line`)+(R.some(h=>h.tri)?" · quarter-note triplets":"")+(L%4?" · green = start of each cycle":"");
+}
+$("showBtn").onclick=()=>{ showR=!showR; draw(); };
+const cxTxt=v=>v<0.2?"very simple":v<0.45?"simple":v<0.7?"busier, more off-beats":v<0.85?"complex":"complex, with triplets";
+const dnTxt=v=>v<0.2?"very sparse":v<0.45?"sparse":v<0.65?"medium":v<0.85?"dense":"very dense";
+function labels(){ $("cxV").textContent=cxTxt(+$("cx").value); $("dnV").textContent=dnTxt(+$("dn").value); $("bpmV").textContent=$("bpm").value; $("bpmOut").textContent=$("bpm").value; }
+["cx","dn","bpm"].forEach(id=>$(id).addEventListener("input",labels));
+["cx","dn"].forEach(id=>$(id).addEventListener("change",()=>{ makeRhythm(); sinceNew=0; }));
+["clave","loop"].forEach(id=>$(id).addEventListener("change",()=>{ makeRhythm(); sinceNew=0; }));
+
+// ---------- transport ----------
+async function start(){ await ensureAudio(); if(window.MTS){ MTS.wantAwake=true; MTS.keepAwake&&MTS.keepAwake(true); }
+  playing=true; loopN=0; sinceNew=0; loops=[]; rStart=$("alone").checked?8:0; shownN=-1; $("play").textContent="Stop"; buildLoop(ctx.currentTime+0.15); scheduler(); frame(); }
+function stop(){ playing=false; clearTimeout(timer); cancelAnimationFrame(raf); $("play").textContent="Start"; $("loopOut").textContent="–";
+  if(window.MTS){ MTS.wantAwake=false; MTS.keepAwake&&MTS.keepAwake(false); }
+  document.querySelectorAll(".head").forEach(h=>h.style.display="none"); document.querySelectorAll(".hit.on").forEach(d=>d.classList.remove("on")); }
+$("play").onclick=()=>playing?stop():start();
+$("next").onclick=()=>{ makeRhythm(); sinceNew=0; chordIx++; };
+document.addEventListener("keydown",e=>{ if(["INPUT","SELECT"].includes(e.target.tagName)) return;
+  if(e.code==="Space"){ e.preventDefault(); if(e.repeat) return; if(e.target.tagName==="BUTTON") e.target.blur(); playing?stop():start(); }
+  if(e.key==="n"||e.key==="N"){ makeRhythm(); sinceNew=0; chordIx++; } });
+document.addEventListener("keyup",e=>{ if(e.code==="Space"&&e.target.tagName==="BUTTON") e.preventDefault(); });
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&playing&&ctx&&ctx.state!=="running") ctx.resume(); });
+labels(); makeRhythm();
+})();
+</script>
+<script>if("serviceWorker" in navigator && location.hostname.endsWith("github.io")) navigator.serviceWorker.register("../sw.js").catch(()=>{});</script>
+</body>
+</html>
