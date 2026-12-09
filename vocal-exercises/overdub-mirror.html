@@ -85,7 +85,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Vocal Exercises</a>
   <header>
-    <h1>Overdub Mirror <span class="ver">v1</span></h1>
+    <h1>Overdub Mirror <span class="ver">v2</span></h1>
     <p class="sub">Sing a phrase and tap Done to set the loop length. It plays back, then records again in a seamless loop. Tap <b>Keep</b> to make a take a track; every take after that is sung over the tracks you've kept. Up to 10 tracks.</p>
   </header>
 
@@ -145,13 +145,35 @@ const MAXT=10;
 // ---------- audio and mic ----------
 let ctx=null, master=null, candBus=null, micStream=null, proc=null, wakeLock=null;
 async function keepAwake(on){ try{ if(on&&"wakeLock" in navigator&&!wakeLock){ wakeLock=await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release",()=>{wakeLock=null;}); } else if(!on&&wakeLock){ await wakeLock.release(); wakeLock=null; } }catch(e){} }
+// iOS: a silent looping <audio> element keeps this page the "Now Playing" app (as Audio Mirror does).
+// Without it, a route change (Bluetooth headphones switching mode when the mic opens) can hand playback to the Music app.
+let silentEl=null;
+function silentWavURL(){ const sr=8000,n=4000,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:"audio/wav"})); }
+function claimMedia(){
+  try{ if(!silentEl){ silentEl=new Audio(silentWavURL()); silentEl.loop=true; silentEl.addEventListener("pause",()=>{ if(lp.on) setTimeout(()=>{ if(lp.on) silentEl.play().catch(()=>{}); },200); }); } silentEl.play().catch(()=>{}); }catch(e){}
+  try{ if("mediaSession" in navigator){ navigator.mediaSession.metadata=new MediaMetadata({title:"Overdub Mirror",artist:"Music Tools"});
+    // headphone and lock-screen buttons control this app instead of starting the Music app
+    navigator.mediaSession.setActionHandler("play",()=>{ if(!lp.on) $("mainBtn").click(); });
+    navigator.mediaSession.setActionHandler("pause",()=>{ if(lp.on) stop(); });
+    try{ navigator.mediaSession.setActionHandler("stop",()=>{ if(lp.on) stop(); }); }catch(e){}
+    navigator.mediaSession.playbackState="playing"; } }catch(e){}
+}
+function releaseMedia(){ try{ silentEl&&silentEl.pause(); }catch(e){} try{ if("mediaSession" in navigator) navigator.mediaSession.playbackState="paused"; }catch(e){} }
+function interrupted(why){ if(!lp.on) return; stop(); $("msg").hidden=false;
+  $("msg").textContent=`Playback was interrupted. ${why} Your tracks are kept: tap Start again to carry on.`; }
 async function ensureAudio(){
   try{ if(navigator.audioSession) navigator.audioSession.type="play-and-record"; }catch(e){}
+  claimMedia();
   if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)();
     const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-6; comp.ratio.value=4; comp.connect(ctx.destination);
     master=ctx.createGain(); master.gain.value=+$("masterVol").value; master.connect(comp);
     candBus=ctx.createGain(); candBus.gain.value=+$("candVol").value; candBus.connect(master);
-    tracks.forEach(makeBus); }
+    tracks.forEach(makeBus);
+    // a phone call, Siri or another app suspends the audio clock; the loop can't stay in time after that, so stop cleanly
+    ctx.addEventListener("statechange",()=>{ if(lp.on && ctx.state!=="running") interrupted("Something else used the audio (a call, Siri, another app or a headphone change)."); }); }
   if(ctx.state!=="running") await ctx.resume();
 }
 // keeps the last couple of minutes of mic audio with timestamps, so any window can be cut out exactly
@@ -253,7 +275,7 @@ function playTracks(t0,skip){ tracks.forEach((t,i)=>{ if(i===skip||!t.g) return;
 
 async function start(){
   await ensureAudio(); if(!(await ensureMic())){ micBlocked(); return; }
-  $("msg").hidden=true; tracks.forEach(makeBus); cap.on=true; keepAwake(true);
+  $("msg").hidden=true; tracks.forEach(makeBus); cap.on=true; keepAwake(true); claimMedia();
   Object.assign(lp,{on:true,stage:"first",n:1,cand:null,candKept:false,pendKeep:false,nodes:[]});
   const t0=ctx.currentTime+0.25; lp.tR=t0; if($("beep").checked) beep(t0);
   $("mainBtn").textContent="Done"; $("stopBtn").hidden=false; keepUI();
@@ -304,7 +326,7 @@ function keep(){
 }
 function stop(){
   lp.on=false; lp.stage=null; clearTimeout(lp.timer); clearTimeout(lp.timer2); cancelAnimationFrame(lp.raf);
-  for(const s of lp.nodes){ try{ s.stop(); }catch(e){} } lp.nodes=[]; cap.on=false; keepAwake(false);
+  for(const s of lp.nodes){ try{ s.stop(); }catch(e){} } lp.nodes=[]; cap.on=false; keepAwake(false); releaseMedia();
   $("mainBtn").hidden=false; $("mainBtn").textContent=tracks.length?"Start again":"Start singing"; $("stopBtn").hidden=true;
   phase("","Ready"); $("prog").style.width="0%"; keepUI(); status();
 }
@@ -319,7 +341,7 @@ document.addEventListener("keyup",e=>{ if(e.code==="Space"&&e.target.tagName==="
 const _start=start;
 start=async function(){ if(!tracks.length||!lp.L) return _start();
   await ensureAudio(); if(!(await ensureMic())){ micBlocked(); return; }
-  tracks.forEach(makeBus); cap.on=true; keepAwake(true); Object.assign(lp,{on:true,stage:"hand",nodes:[],cand:null,candKept:false,pendKeep:false});
+  $("msg").hidden=true; tracks.forEach(makeBus); cap.on=true; keepAwake(true); claimMedia(); Object.assign(lp,{on:true,stage:"hand",nodes:[],cand:null,candKept:false,pendKeep:false});
   $("mainBtn").hidden=true; $("stopBtn").hidden=false; phase("wait","Get ready"); const tR=ctx.currentTime+1; lp.timer=at(tR-0.3,()=>record(tR)); };
 $("mainBtn").onclick=()=>{ if(!lp.on) start(); else done(); };
 
