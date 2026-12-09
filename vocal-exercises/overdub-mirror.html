@@ -85,7 +85,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Vocal Exercises</a>
   <header>
-    <h1>Overdub Mirror <span class="ver">v2</span></h1>
+    <h1>Overdub Mirror <span class="ver">v3</span></h1>
     <p class="sub">Sing a phrase and tap Done to set the loop length. It plays back, then records again in a seamless loop. Tap <b>Keep</b> to make a take a track; every take after that is sung over the tracks you've kept. Up to 10 tracks.</p>
   </header>
 
@@ -132,6 +132,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <h2>Timing</h2>
     <div class="f"><label for="latency">Timing fix: <b id="latVal">100 ms</b></label><input id="latency" type="range" min="0" max="400" step="5" value="100"></div>
     <div class="row"><button id="calBtn" type="button">Calibrate</button><span class="status" id="calOut"></span></div>
+    <div class="grid">
+      <div class="f"><label for="route">iPhone audio</label><select id="route"><option value="auto" selected>Automatic (keeps Bluetooth headphones)</option><option value="play-and-record">Play and record</option></select></div>
+      <label class="check"><input id="hold" type="checkbox" checked> Stop the Music app from taking over</label>
+    </div>
+    <p class="hint">If the sound comes out of the phone instead of your headphones, try the other iPhone audio setting, or untick "Stop the Music app from taking over". Changes apply the next time you tap Start.</p>
     <p class="hint">Calibrate with your headphones on: it plays 8 clicks, and you clap along with them. That sets the timing fix so new layers line up with the old ones. Do it again if you change headphones.</p>
   </section>
 </div>
@@ -153,6 +158,7 @@ function silentWavURL(){ const sr=8000,n=4000,b=new ArrayBuffer(44+n*2),v=new Da
   v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
   return URL.createObjectURL(new Blob([b],{type:"audio/wav"})); }
 function claimMedia(){
+  if(!$("hold").checked) return;
   try{ if(!silentEl){ silentEl=new Audio(silentWavURL()); silentEl.loop=true; silentEl.addEventListener("pause",()=>{ if(lp.on) setTimeout(()=>{ if(lp.on) silentEl.play().catch(()=>{}); },200); }); } silentEl.play().catch(()=>{}); }catch(e){}
   try{ if("mediaSession" in navigator){ navigator.mediaSession.metadata=new MediaMetadata({title:"Overdub Mirror",artist:"Music Tools"});
     // headphone and lock-screen buttons control this app instead of starting the Music app
@@ -165,8 +171,8 @@ function releaseMedia(){ try{ silentEl&&silentEl.pause(); }catch(e){} try{ if("m
 function interrupted(why){ if(!lp.on) return; stop(); $("msg").hidden=false;
   $("msg").textContent=`Playback was interrupted. ${why} Your tracks are kept: tap Start again to carry on.`; }
 async function ensureAudio(){
-  try{ if(navigator.audioSession) navigator.audioSession.type="play-and-record"; }catch(e){}
-  claimMedia();
+  // iPhone audio route: "auto" lets iOS keep Bluetooth headphones; forcing play-and-record can push the sound to the phone speaker
+  try{ if(navigator.audioSession) navigator.audioSession.type=$("route").value; }catch(e){}
   if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)();
     const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-6; comp.ratio.value=4; comp.connect(ctx.destination);
     master=ctx.createGain(); master.gain.value=+$("masterVol").value; master.connect(comp);
@@ -200,6 +206,9 @@ const lat=()=>+$("latency").value/1000;
 try{ const v=localStorage.getItem("od-lat"); if(v!=null) $("latency").value=v; }catch(e){}
 const latUI=()=>{ $("latVal").textContent=$("latency").value+" ms"; try{ localStorage.setItem("od-lat",$("latency").value); }catch(e){} };
 $("latency").addEventListener("input",latUI); latUI();
+try{ const r=localStorage.getItem("od-route"), h=localStorage.getItem("od-hold"); if(r) $("route").value=r; if(h!=null) $("hold").checked=h==="1"; }catch(e){}
+$("route").addEventListener("change",()=>{ try{ localStorage.setItem("od-route",$("route").value); }catch(e){} });
+$("hold").addEventListener("change",()=>{ try{ localStorage.setItem("od-hold",$("hold").checked?"1":"0"); }catch(e){} if(!$("hold").checked) releaseMedia(); });
 $("masterVol").addEventListener("input",()=>{ if(master) master.gain.setTargetAtTime(+$("masterVol").value,ctx.currentTime,.02); });
 $("candVol").addEventListener("input",()=>{ if(candBus) candBus.gain.setTargetAtTime(+$("candVol").value,ctx.currentTime,.02); });
 function toBuffer(f){ const b=ctx.createBuffer(1,f.length,ctx.sampleRate); b.getChannelData(0).set(f); return b; }
