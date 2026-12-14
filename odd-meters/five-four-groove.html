@@ -73,7 +73,7 @@ h2{font-family:var(--display);font-weight:700;font-size:16px;margin:0}
   <a href="./" style="display:inline-block;margin:0 0 10px;font:600 14px system-ui,-apple-system,sans-serif;color:#23675B;text-decoration:none">&lsaquo; Odd Meters</a>
 
   <header>
-    <h1>5/4 Groove <span class="ver">v2</span></h1>
+    <h1>5/4 Groove <span class="ver">v4</span></h1>
     <p class="sub">A looping 5/4 drum groove with real drum sounds. Choose the grouping and the feel; turn on silent bars to check that you keep the time yourself.</p>
   </header>
 
@@ -86,6 +86,7 @@ h2{font-family:var(--display);font-weight:700;font-size:16px;margin:0}
     <div class="controls">
       <button id="play" class="primary" type="button">Play</button>
       <span class="status" id="status">Bar –</span>
+      <span class="status" id="chordOut"></span>
     </div>
   </section>
 
@@ -95,18 +96,30 @@ h2{font-family:var(--display);font-weight:700;font-size:16px;margin:0}
       <div class="f"><label for="group">Grouping</label>
         <select id="group"><option value="3,2" selected>3 + 2</option><option value="2,3">2 + 3</option><option value="2,2,1">2 + 2 + 1</option><option value="5">5 (no grouping)</option></select></div>
       <div class="f"><label for="pattern">Pattern</label>
-        <select id="pattern"><option value="jazz" selected>Jazz (Take Five feel)</option><option value="rock">Straight rock</option><option value="groups">Group starts only</option><option value="pulse">Just the pulse</option></select></div>
+        <select id="pattern"><option value="light">Light (ride, a soft kick on 1)</option><option value="ride">Very light (just the ride)</option><option value="jazz" selected>Jazz (Take Five feel)</option><option value="rock">Straight rock</option><option value="groups">Group starts only</option><option value="pulse">Just the pulse</option></select></div>
       <div class="f"><label for="swing">Eighth notes</label>
         <select id="swing"><option value="0.5">Straight</option><option value="0.6">Light swing</option><option value="0.66" selected>Swung</option></select></div>
+      <div class="f"><label for="vary">Variation</label>
+        <select id="vary"><option value="0" selected>None: the same every bar</option><option value="0.5">A little: volumes and the odd extra note</option><option value="1">More: ghost notes, skips and small fills</option></select></div>
       <div class="f"><label for="countIn">Count-in</label>
         <select id="countIn"><option value="0">None</option><option value="1" selected>1 bar</option></select></div>
       <div class="f"><label for="silent">Silent bars</label>
         <select id="silent"><option value="0" selected>Off</option><option value="4,1">Play 4, silent 1</option><option value="4,2">Play 4, silent 2</option><option value="2,2">Play 2, silent 2</option><option value="4,4">Play 4, silent 4</option></select></div>
     </div>
     <div class="grid">
-      <div class="f"><label for="vKick">Kick</label><input id="vKick" type="range" min="0" max="1" step="0.05" value="0.85"></div>
-      <div class="f"><label for="vSnare">Snare</label><input id="vSnare" type="range" min="0" max="1" step="0.05" value="0.7"></div>
-      <div class="f"><label for="vHat">Hi-hat</label><input id="vHat" type="range" min="0" max="1" step="0.05" value="0.8"></div>
+      <div class="f"><label for="kit">Sound</label>
+        <select id="kit"><option value="kit" selected>Drum kit</option><option value="brushes">Brushes</option><option value="latin">Latin percussion</option><option value="electronic">Electronic</option><option value="wood">Woodblocks (high, mid, low)</option><option value="click">Clicks only</option></select></div>
+      <div class="f"><label for="tuneSel">Backing track</label>
+        <select id="tuneSel"><option value="" selected>None</option><option value="random">Random tune</option><option value="takefive">Take Five-style vamp (E♭m, B♭m7)</option><option value="autumn">Autumn Leaves</option><option value="allofme">All of Me</option><option value="flyme">Fly Me to the Moon</option><option value="atrain">Take the A Train</option><option value="bluebossa">Blue Bossa</option><option value="summertime">Summertime</option><option value="solar">Solar</option><option value="fblues">Jazz Blues in F</option><option value="anotheryou">There Will Never Be Another You</option><option value="justfriends">Just Friends</option><option value="wineroses">Days of Wine and Roses</option><option value="sgb">Sweet Georgia Brown</option><option value="tuneup">Tune Up</option><option value="ladybird">Lady Bird</option><option value="maiden">Maiden Voyage</option><option value="sowhat">So What</option><option value="cantaloupe">Cantaloupe Island</option><option value="watermelon">Watermelon Man</option><option value="bbblues">Blues in B♭</option><option value="minblues">Minor Blues in C</option></select></div>
+      <div class="f"><label for="keyShift">Key</label>
+        <select id="keyShift"><option value="-5">Down 5</option><option value="-4">Down 4</option><option value="-3">Down 3</option><option value="-2">Down 2</option><option value="-1">Down 1</option><option value="0" selected>Original key</option><option value="1">Up 1</option><option value="2">Up 2</option><option value="3">Up 3</option><option value="4">Up 4</option><option value="5">Up 5</option><option value="6">Up 6</option></select></div>
+      <div class="f"><label for="vBack">Backing</label><input id="vBack" type="range" min="0" max="1.2" step="0.05" value="0.75"></div>
+    </div>
+    <p class="hint" id="backHint">Backing: piano and bass, one chord per 5/4 bar, comping on the group starts. It also plays in silent bars, so you can hear the form while the drums drop out.</p>
+    <div class="grid">
+      <div class="f"><label for="vKick" id="lKick">Kick</label><input id="vKick" type="range" min="0" max="1" step="0.05" value="0.85"></div>
+      <div class="f"><label for="vSnare" id="lSnare">Snare</label><input id="vSnare" type="range" min="0" max="1" step="0.05" value="0.7"></div>
+      <div class="f"><label for="vHat" id="lHat">Hi-hat</label><input id="vHat" type="range" min="0" max="1" step="0.05" value="0.8"></div>
     </div>
     <p class="hint">Changes take effect at the next bar. In silent bars the beat boxes keep moving, so you can see where the time should be when the drums come back in.</p>
   </section>
@@ -130,26 +143,113 @@ drawBeats();
 
 async function start(){
   await MTS.start(); ctx=MTS.ctx;
+  if(!backBus){ backBus=ctx.createGain(); backBus.gain.value=+$("vBack").value; backBus.connect(MTS.out); }
   if(!buses){ buses={}; for(const k of PARTS){ const g=ctx.createGain(); g.gain.value=+$("v"+k).value; g.connect(MTS.out); buses[k]=g; } }
-  playing=true; bar=-(+$("countIn").value); nextBar=ctx.currentTime+0.15; vis=[];
+  playing=true; bar=-(+$("countIn").value); nextBar=ctx.currentTime+0.15; vis=[]; formBar=0; chordVis=[]; prevVoicing=null; lastBass=null;
   $("play").textContent="Stop"; MTS.wantAwake=true; MTS.keepAwake(true);
   tick(); timer=setInterval(tick,25); loop();
 }
 function stop(){ playing=false; clearInterval(timer); cancelAnimationFrame(raf); MTS.wantAwake=false; MTS.keepAwake(false);
   if(buses){ for(const k of PARTS){ buses[k].disconnect(); const g=ctx.createGain(); g.gain.value=+$("v"+k).value; g.connect(MTS.out); buses[k]=g; } }
-  $("play").textContent="Play"; document.querySelectorAll(".beat").forEach(b=>b.classList.remove("on","one")); $("status").textContent="Bar –"; $("info").textContent=""; $("info").className="info"; }
+  $("play").textContent="Play"; document.querySelectorAll(".beat").forEach(b=>b.classList.remove("on","one")); $("status").textContent="Bar –"; $("chordOut").textContent=""; $("info").textContent=""; $("info").className="info"; }
 
 function tick(){ while(playing && nextBar < ctx.currentTime+LOOKAHEAD()){ schedBar(nextBar,bar); nextBar+=5*60/+$("tempo").value; bar++; } }
+// ---------- sounds: the three parts (Kick / Snare / Hat) played by different kits ----------
+let noiseBuf=null;
+function nz(dest,at,hp,lp,pk,dec){ if(!noiseBuf){ noiseBuf=ctx.createBuffer(1,ctx.sampleRate*0.5,ctx.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  const s=ctx.createBufferSource(), h=ctx.createBiquadFilter(), l=ctx.createBiquadFilter(), g=ctx.createGain(); s.buffer=noiseBuf; h.type="highpass"; h.frequency.value=hp; l.type="lowpass"; l.frequency.value=lp;
+  g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(pk,at+0.004); g.gain.exponentialRampToValueAtTime(0.0001,at+dec); s.connect(h); h.connect(l); l.connect(g); g.connect(dest); s.start(at); s.stop(at+dec+0.02); }
+function tn(dest,at,type,f,pk,dec,f2,att){ const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f,at); if(f2) o.frequency.exponentialRampToValueAtTime(f2,at+dec*0.7);
+  g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(pk,at+(att||0.003)); g.gain.exponentialRampToValueAtTime(0.0001,at+dec); o.connect(g); g.connect(dest); o.start(at); o.stop(at+dec+0.02); }
+const KIT_LABELS={kit:["Kick","Snare","Hi-hat"],brushes:["Kick","Brush snare","Brush ride"],latin:["Tumba","Conga slap","Shaker"],electronic:["808 kick","Clap","Hat"],wood:["Low block","Mid block","High block"],click:["Low click","Mid click","High click"]};
+function voice(part,t,v){ const k=$("kit").value, d=buses[part];
+  switch(k){
+    case "kit": MTS.drum(part==="Hat"?"hihat":part.toLowerCase(),t,v,d); break;
+    case "brushes": if(part==="Kick") tn(d,t,"sine",70,0.7*v,0.25,50); else if(part==="Snare") nz(d,t,900,4000,0.35*v,0.22); else nz(d,t,4000,11000,0.22*v,0.12); break;
+    case "latin": if(part==="Kick") tn(d,t,"sine",150,0.9*v,0.3,115); else if(part==="Snare"){ tn(d,t,"sine",330,0.5*v,0.12,280); nz(d,t,1500,7000,0.35*v,0.05); } else nz(d,t,5000,12000,0.3*v,0.07); break;
+    case "electronic": if(part==="Kick") tn(d,t,"sine",130,1.0*v,0.45,42); else if(part==="Snare") [0,0.009,0.018].forEach((x,i)=>nz(d,t+x,1200,6000,(i===2?0.5:0.3)*v,i===2?0.14:0.02)); else nz(d,t,8000,14000,0.25*v,0.035); break;
+    case "wood": tn(d,t,"triangle",part==="Kick"?520:part==="Snare"?800:1250,0.7*v,0.07); tn(d,t,"sine",(part==="Kick"?520:part==="Snare"?800:1250)*2.7,0.1*v,0.02); break;
+    case "click": tn(d,t,"square",part==="Kick"?700:part==="Snare"?1100:1700,0.18*v,0.025); break;
+  } }
+function kitUI(){ const L=KIT_LABELS[$("kit").value]; ["Kick","Snare","Hat"].forEach((p,i)=>$("l"+p).textContent=L[i]); }
+$("kit").addEventListener("change",kitUI); kitUI();
+
+// ---------- backing: jazz standards, one chord per 5/4 bar ----------
+const TUNES={
+  takefive:{name:"Take Five-style vamp (E♭m, B♭m7)",key:3,ch:"Ebm7 Bbm7"},
+  autumn:{name:"Autumn Leaves",key:10,ch:"Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Am7b5 D7 Gm6 Gm6 Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Am7b5 D7 Gm6 Gm6"},
+  allofme:{name:"All of Me",key:0,ch:"Cmaj7 Cmaj7 E7 E7 A7 A7 Dm7 Dm7 E7 E7 Am7 Am7 D7 D7 Dm7 G7 Cmaj7 Cmaj7 E7 E7 A7 A7 Dm7 Dm7 Fmaj7 Fm6 Em7 A7 Dm7 G7 C6 G7"},
+  flyme:{name:"Fly Me to the Moon",key:0,ch:"Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 A7 Dm7 G7 Cmaj7 Am7 Dm7 G7 Cmaj7 E7 Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 A7 Dm7 G7 Em7 A7 Dm7 G7 Cmaj7 E7"},
+  atrain:{name:"Take the A Train",key:0,ch:"Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7 Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7 Fmaj7 Fmaj7 Fmaj7 Fmaj7 D7 D7 Dm7 G7 Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7"},
+  bluebossa:{name:"Blue Bossa",key:3,ch:"Cm7 Cm7 Fm7 Fm7 Dm7b5 G7 Cm7 Cm7 Ebm7 Ab7 Dbmaj7 Dbmaj7 Dm7b5 G7 Cm7 G7"},
+  summertime:{name:"Summertime",key:5,ch:"Dm6 A7 Dm6 Dm6 Gm7 Gm7 A7 A7 Dm6 A7 Dm6 Dm6 Fmaj7 A7 Dm6 A7"},
+  solar:{name:"Solar",key:3,ch:"CmMaj7 CmMaj7 Gm7 C7 Fmaj7 Fmaj7 Fm7 Bb7 Ebmaj7 Ab7 Dbmaj7 G7"},
+  fblues:{name:"Jazz Blues in F",key:5,ch:"F7 Bb7 F7 F7 Bb7 Bb7 F7 D7 Gm7 C7 F7 C7"},
+  anotheryou:{name:"There Will Never Be Another You",key:3,ch:"Ebmaj7 Ebmaj7 Dm7b5 G7 Cm7 Cm7 Bbm7 Eb7 Abmaj7 Db7 Ebmaj7 Cm7 F7 F7 Fm7 Bb7 Ebmaj7 Ebmaj7 Dm7b5 G7 Cm7 Cm7 Bbm7 Eb7 Abmaj7 Db7 Ebmaj7 C7 Fm7 Bb7 Ebmaj7 Bb7"},
+  justfriends:{name:"Just Friends",key:7,ch:"Cmaj7 Cmaj7 Cm7 F7 Gmaj7 Gmaj7 Bbm7 Eb7 Am7 D7 Bm7 E7 A7 A7 Am7 D7 Cmaj7 Cmaj7 Cm7 F7 Gmaj7 Gmaj7 Bbm7 Eb7 Am7 D7 Bm7 E7 Am7 D7 Gmaj7 D7"},
+  wineroses:{name:"Days of Wine and Roses",key:5,ch:"Fmaj7 Eb7 Am7 D7 Gm7 Gm7 Bbm7 Eb7 Am7 D7 Gm7 C7 Am7 D7 Gm7 C7 Fmaj7 Eb7 Am7 D7 Gm7 Gm7 Bbm7 Eb7 Fmaj7 Bbm7 Am7 D7 Gm7 C7 Fmaj7 C7"},
+  sgb:{name:"Sweet Georgia Brown",key:5,ch:"D7 D7 G7 G7 C7 C7 F6 F6 D7 D7 G7 G7 Dm7 A7 Dm7 A7 D7 D7 G7 G7 C7 C7 F6 F6 Dm7 A7 Dm7 A7 F6 D7 G7 C7"},
+  tuneup:{name:"Tune Up",key:2,ch:"Em7 A7 Dmaj7 Dmaj7 Dm7 G7 Cmaj7 Cmaj7 Cm7 F7 Bbmaj7 Bbmaj7 Em7 F7 Dmaj7 A7"},
+  ladybird:{name:"Lady Bird",key:0,ch:"Cmaj7 Cmaj7 Fm7 Bb7 Cmaj7 Cmaj7 Bbm7 Eb7 Abmaj7 Abmaj7 Am7 D7 Dm7 G7 Cmaj7 G7"},
+  maiden:{name:"Maiden Voyage",key:7,ch:"D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4 D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4 Eb7sus4 Eb7sus4 Eb7sus4 Eb7sus4 Dbm7 Dbm7 Dbm7 Dbm7 D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4"},
+  sowhat:{name:"So What",key:0,ch:"Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7"},
+  cantaloupe:{name:"Cantaloupe Island",key:8,ch:"Fm7 Fm7 Fm7 Fm7 Db7 Db7 Db7 Db7 Dm7 Dm7 Dm7 Dm7 Fm7 Fm7 Fm7 Fm7"},
+  watermelon:{name:"Watermelon Man",key:5,ch:"F7 F7 F7 F7 Bb7 Bb7 F7 F7 C7 Bb7 C7 Bb7 F7 F7 F7 F7"},
+  bbblues:{name:"Blues in B♭",key:10,ch:"Bb7 Eb7 Bb7 Bb7 Eb7 Eb7 Bb7 G7 Cm7 F7 Bb7 F7"},
+  minblues:{name:"Minor Blues in C",key:3,ch:"Cm7 Cm7 Cm7 Cm7 Fm7 Fm7 Cm7 Cm7 Ab7 G7 Cm7 G7"}
+};
+for(const t of Object.values(TUNES)) t.chords=t.ch.split(" ");
+const QUAL={ // comping tones above the root (rootless-style, with 9ths where they suit)
+  "maj7":[4,7,11,14], "6":[4,7,9,14], "":[4,7,9,14], "m7":[3,7,10,14], "m6":[3,7,9,14], "mMaj7":[3,7,11,14],
+  "7":[4,7,10,14], "7sus4":[5,7,10,14], "7#11":[4,10,14,18], "m7b5":[3,6,10,12], "dim7":[3,6,9,12] };
+function parseChord(sym){ const m=sym.match(/^([A-G])([b#]?)(.*)$/); const pc=({C:0,D:2,E:4,F:5,G:7,A:9,B:11})[m[1]]+(m[2]==="b"?-1:m[2]==="#"?1:0);
+  return {pc:(pc+12)%12, q:QUAL[m[3]]?m[3]:"7"}; }
+const pretty=sym=>sym.replace(/^([A-G])b/,"$1♭").replace(/^([A-G])#/,"$1♯").replace("mMaj7","m(maj7)").replace("b5","♭5").replace("#11","♯11").replace("7sus4","7sus");
+function tPC(pc){ return ((pc+(+$("keyShift").value))%12+12)%12; }
+let randKey=null, prevVoicing=null, lastBass=null, formBar=0, backBus=null, chordVis=[];
+function pickRandom(){ const ks=Object.keys(TUNES).filter(k=>k!==randKey&&k!=="takefive"); randKey=ks[Math.floor(Math.random()*ks.length)]; }
+function backTune(){ const v=$("tuneSel").value; if(!v) return null; if(v==="random"){ if(!randKey) pickRandom(); return TUNES[randKey]; } return TUNES[v]; }
+function voicing(sym){ const {pc,q}=parseChord(sym), pcs=QUAL[q].map(i=>(tPC(pc)+i)%12); let best=null, bs=1e9;
+  for(let base=50;base<=62;base++){ const ns=pcs.map(c=>{ let n=base; while(n%12!==c) n++; return n; }).sort((a,b)=>a-b);
+    if(ns[ns.length-1]-ns[0]>14) continue;
+    const sc=prevVoicing?ns.reduce((t,n,i)=>t+Math.abs(n-(prevVoicing[i]??n)),0):Math.abs(ns.reduce((a,b)=>a+b,0)/ns.length-60);
+    if(sc<bs){ bs=sc; best=ns; } }
+  prevVoicing=best; return best; }
+function bassNote(pc){ let n=31+((tPC(pc)-31)%12+12)%12; if(lastBass!=null){ while(n-lastBass>6) n-=12; while(lastBass-n>6) n+=12; } if(n<31) n+=12; if(n>48) n-=12; return n; }
+function pno(m,at,dur,vel){ if(MTS.piano(m,at,dur,vel,backBus)) return; tn(backBus,at,"triangle",440*Math.pow(2,(m-69)/12),0.22*vel,Math.min(1.4,dur+0.2),0,0.01); }
+// one 5/4 bar: bass on each group start (root, then the fifth) with a pickup into the next chord; piano on the group starts with a push before the second group
+function backingBar(t0,at,sym,nsym){ const st=starts(), {pc}=parseChord(sym), r=bassNote(pc); lastBass=r; const nr=bassNote(parseChord(nsym).pc), fifth=r+7>50?r-5:r+7;
+  const beat=60/+$("tempo").value;
+  st.forEach((s,i)=>{ const len=((i+1<st.length?st[i+1]:5)-s); pno(i===0?r:fifth,at(s,false),len*beat*0.9,i===0?0.8:0.68); });
+  if(Math.random()<0.6) pno(nr+(Math.random()<0.5?1:-1),at(4,true),beat*0.4,0.55);
+  const v=voicing(sym), vel=0.4+Math.random()*0.08;
+  v.forEach((m,i)=>pno(m,at(0,false)+i*0.008,beat*1.4,vel));
+  if(st.length>1){ const push=st[1]-1; v.forEach((m,i)=>pno(m,at(push,true)+i*0.008,beat*1.2,vel*0.85)); }
+  else v.forEach((m,i)=>pno(m,at(2,true)+i*0.008,beat*1.2,vel*0.85)); }
+function backHint(){ const t=backTune(); $("chordOut").textContent=""; if(!t) return;
+  $("backHint").textContent=`${t.name}: ${t.chords.length} bar${t.chords.length>1?"s":""}, one chord per 5/4 bar, comping on the group starts. It keeps playing in silent bars, so you hear the form while the drums drop out.`; }
+$("tuneSel").addEventListener("change",()=>{ if($("tuneSel").value==="random") pickRandom(); formBar=0; prevVoicing=null; lastBass=null; backHint(); });
+$("keyShift").addEventListener("change",()=>{ prevVoicing=null; lastBass=null; });
+$("vBack").addEventListener("input",()=>{ if(backBus) backBus.gain.setTargetAtTime(+$("vBack").value,ctx.currentTime,.03); });
+
+const clampV=v=>Math.max(0.02,Math.min(1,v));
 function isSilent(b){ const v=$("silent").value; if(v==="0"||b<0) return false; const [on,off]=v.split(",").map(Number); return (b%(on+off))>=on; }
 
 function schedBar(t0,b){
   const beat=60/+$("tempo").value, sw=+$("swing").value, st=starts(), pat=$("pattern").value;
   const at=(bt,and)=>t0+bt*beat+(and?sw*beat:0);
-  const hit=(d,bt,and,v)=>MTS.drum(d==="Hat"?"hihat":d.toLowerCase(),at(bt,and),v,buses[d]);
+  // variation: each hit's volume wanders a little, now and then a ride note drops out, and extra quiet notes appear (below)
+  const vr=b<0?0:+$("vary").value;
+  const hit=(d,bt,and,v)=>{ if(vr && d==="Hat" && (bt>0||and) && Math.random()<0.07*vr) return;
+    voice(d,at(bt,and)+(vr?(Math.random()-0.5)*0.008*vr:0),vr?clampV(v*(1+(Math.random()*2-1)*0.3*vr)):v); };
   const kind=b<0?"count":isSilent(b)?"silent":"play";
   if(kind==="count"){ for(let i=0;i<5;i++) hit("Hat",i,false,i===0?0.9:0.55); }
   else if(kind==="play"){
-    if(pat==="pulse"){ for(let i=0;i<5;i++) hit("Hat",i,false,i===0?0.9:0.5); hit("Kick",0,false,0.8); }
+    if(pat==="light"){ for(let i=0;i<5;i++) hit("Hat",i,false,i===0?0.55:st.includes(i)?0.45:0.35);
+      for(let k=0;k<st.length;k++){ const last=(k+1<st.length?st[k+1]:5)-1; hit("Hat",last,true,0.25); }
+      hit("Kick",0,false,0.35); }
+    else if(pat==="ride"){ for(let i=0;i<5;i++) hit("Hat",i,false,i===0?0.5:0.35); for(let k=0;k<st.length;k++){ const last=(k+1<st.length?st[k+1]:5)-1; hit("Hat",last,true,0.22); } }
+    else if(pat==="pulse"){ for(let i=0;i<5;i++) hit("Hat",i,false,i===0?0.9:0.5); hit("Kick",0,false,0.8); }
     else if(pat==="groups"){ for(let i=0;i<5;i++){ if(st.includes(i)) hit("Kick",i,false,i===0?0.95:0.75); else hit("Hat",i,false,0.5); } }
     else if(pat==="rock"){ for(let i=0;i<5;i++){ hit("Hat",i,false,st.includes(i)?0.7:0.5); hit("Hat",i,true,0.35); }
       for(const s of st) hit("Kick",s,false,s===0?0.95:0.8);
@@ -160,9 +260,19 @@ function schedBar(t0,b){
       for(const s of st) hit("Kick",s,false,s===0?0.85:0.6);
       if(st.length>1) hit("Snare",st[1]-1,true,0.3); hit("Snare",4,false,0.35); }
   }
+  const tune=b>=0?backTune():null;
+  if(tune){ const L=tune.chords.length, i=formBar%L, sym=tune.chords[i]; backingBar(t0,at,sym,tune.chords[(i+1)%L]); chordVis.push({t:t0,txt:`${pretty(sym)}${+$("keyShift").value?"*":""} · bar ${i+1} of ${L}`});
+    formBar++; if(formBar%L===0 && $("tuneSel").value==="random"){ pickRandom(); prevVoicing=null; backHint(); } }
+  if(kind==="play" && vr && pat!=="pulse"){
+    if(Math.random()<0.4*vr) hit("Snare",1+Math.floor(Math.random()*4),true,0.16+0.1*Math.random());          // a ghost note on an "and"
+    if(Math.random()<0.3*vr) hit("Hat",Math.floor(Math.random()*4),true,0.25);                                 // an extra ride skip
+    if(pat!=="ride" && Math.random()<0.15*vr) hit("Kick",2+Math.floor(Math.random()*3),Math.random()<0.5,0.3);  // a quiet kick push
+    if(vr>=1 && b%4===3 && Math.random()<0.6){ hit("Snare",4,false,0.3); hit("Snare",4,true,0.38); }           // a small fill into the next phrase
+  }
   for(let i=0;i<5;i++) vis.push({t:at(i,false),beat:i,bar:b,kind});
 }
 function loop(){ raf=requestAnimationFrame(loop); if(!ctx) return; const now=ctx.currentTime;
+  while(chordVis.length && chordVis[0].t<=now){ $("chordOut").textContent=chordVis.shift().txt; }
   let cur=null; while(vis.length && vis[0].t<=now) cur=vis.shift();
   if(!cur) return;
   document.querySelectorAll(".beat").forEach(x=>x.classList.remove("on","one")); const el=$("b"+(cur.beat+1)); if(el){ el.classList.add("on"); if(cur.beat===0) el.classList.add("one"); }

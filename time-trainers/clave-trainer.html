@@ -70,6 +70,13 @@ select{font:500 15px var(--body);padding:9px 10px;border-radius:9px;border:1px s
 .chk{display:flex;align-items:center;gap:9px;font-size:14px;cursor:pointer;grid-column:1/-1}
 .chk input{width:20px;height:20px;accent-color:var(--accent);margin:0;flex:none}
 input[type=range]{width:100%;accent-color:var(--accent)}
+/* the tempo slider: bigger, with the filled part shaded in */
+.tempo label{font-size:14px} .tempo label b{font-size:18px}
+input.big{-webkit-appearance:none;appearance:none;height:30px;border-radius:10px;border:1px solid var(--line);margin:4px 0;
+  background:linear-gradient(to right,var(--accent) 0 var(--p,56%),var(--chip) var(--p,56%) 100%)}
+input.big::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:8px;background:var(--surface);border:2px solid var(--accent);cursor:pointer}
+input.big::-moz-range-thumb{width:28px;height:28px;border-radius:8px;background:var(--surface);border:2px solid var(--accent);cursor:pointer}
+input.big::-moz-range-track{background:transparent}
 .hint{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin:0}
 </style>
 </head>
@@ -77,7 +84,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Time Trainers</a>
   <header>
-    <h1>Clave Trainer <span class="ver">v5</span></h1>
+    <h1>Clave Trainer <span class="ver">v8</span></h1>
     <p class="sub">The clave as a click, with a second rhythm layered over it. Slide from simple to complex and from sparse to dense, and hold the clave while the other part moves around it.</p>
   </header>
 
@@ -90,9 +97,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
   <section class="live">
     <div class="status">
-      <div class="stat"><span class="label">♩ BPM</span><b id="bpmOut">90</b></div>
+      <div class="stat"><span class="label">♩ BPM</span><b id="bpmOut">130</b></div>
       <div class="stat"><span class="label">Loop</span><b id="loopOut">–</b></div>
       <div class="stat"><span class="label">Hits</span><b id="hitsOut">–</b></div>
+      <div class="stat" id="chordBox" hidden><span class="label">Chord</span><b id="chordOut">–</b></div>
+      <div class="stat" id="barBox" hidden><span class="label">Bar</span><b id="barOut">–</b></div>
       <button id="showBtn" class="small" type="button" style="margin-left:auto">Hide rhythm</button>
     </div>
     <div>
@@ -121,10 +130,20 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="f wide"><label for="dn">Rhythm: <b id="dnV">medium</b></label><input id="dn" type="range" min="0" max="1" step="0.05" value="0.4"><div class="ends"><span>Sparse</span><span>Dense</span></div></div>
       <div class="f"><label for="every">New rhythm</label>
         <select id="every"><option value="0">Only when I ask</option><option value="4">Every 4 loops</option><option value="8" selected>Every 8 loops</option><option value="16">Every 16 loops</option></select></div>
-      <div class="f wide"><label for="bpm">Tempo: <b id="bpmV">90</b> BPM</label><input id="bpm" type="range" min="40" max="200" step="1" value="90"></div>
+      <div class="f wide tempo"><label for="bpm">Tempo: <b id="bpmV">130</b> BPM</label><input id="bpm" class="big" type="range" min="40" max="200" step="1" value="130"></div>
       <label class="chk"><input id="pitched" type="checkbox" checked>Several pitches in the rhythm (the first note of each cycle is highest)</label>
       <label class="chk"><input id="alone" type="checkbox" checked>Clave alone for the first loop</label>
       <label class="chk"><input id="pulse" type="checkbox">Quarter-note pulse underneath</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Backing track</legend>
+      <div class="f wide"><label for="tuneSel">Jazz standard</label>
+        <select id="tuneSel"><option value="" selected>None</option><option value="random">Random tune</option><option value="autumn">Autumn Leaves</option><option value="allofme">All of Me</option><option value="flyme">Fly Me to the Moon</option><option value="atrain">Take the A Train</option><option value="bluebossa">Blue Bossa</option><option value="summertime">Summertime</option><option value="solar">Solar</option><option value="fblues">Jazz Blues in F</option><option value="anotheryou">There Will Never Be Another You</option><option value="justfriends">Just Friends</option><option value="wineroses">Days of Wine and Roses</option><option value="sgb">Sweet Georgia Brown</option><option value="tuneup">Tune Up</option><option value="ladybird">Lady Bird</option><option value="maiden">Maiden Voyage</option><option value="sowhat">So What</option><option value="cantaloupe">Cantaloupe Island</option><option value="watermelon">Watermelon Man</option><option value="bbblues">Blues in B♭</option><option value="minblues">Minor Blues in C</option></select></div>
+      <div class="f"><label for="keyShift">Key</label>
+        <select id="keyShift"><option value="-5">Down 5</option><option value="-4">Down 4</option><option value="-3">Down 3</option><option value="-2">Down 2</option><option value="-1">Down 1</option><option value="0" selected>Original key</option><option value="1">Up 1</option><option value="2">Up 2</option><option value="3">Up 3</option><option value="4">Up 4</option><option value="5">Up 5</option><option value="6">Up 6</option></select></div>
+      <div class="f"><label for="bVol">Backing volume: <b id="bVolV">80%</b></label><input id="bVol" type="range" min="0" max="1.5" step="0.01" value="0.8"></div>
+      <p class="hint" id="backHint">Piano and bass, one chord per bar, in a bossa-style pattern that sits with the clave. The tune's form starts with the rhythm and loops. Turn the rhythm volume down if you want just clave and backing to sing over.</p>
     </fieldset>
 
     <fieldset>
@@ -133,8 +152,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <select id="cSound"><option value="click" selected>Click</option><option value="wood">Wood claves</option></select></div>
       <div class="f"><label for="rSound">Rhythm sound</label>
         <select id="rSound">
-          <option value="low" selected>Low click</option><option value="cowbell">Cowbell</option><option value="conga">Conga</option>
-          <option value="shaker">Shaker</option><option value="kit">Drum kit</option><option value="piano">Piano, one note</option><option value="chords">Piano chords</option>
+          <option value="low">Low click</option><option value="cowbell">Cowbell</option><option value="conga">Conga</option>
+          <option value="shaker">Shaker</option><option value="kit">Drum kit</option><option value="piano" selected>Piano, one note</option><option value="chords">Piano chords</option>
         </select></div>
       <div class="f wide"><label for="cVol">Clave volume: <b id="cVolV">80%</b></label><input id="cVol" type="range" min="0" max="1.5" step="0.01" value="0.8"></div>
       <div class="f wide"><label for="rVol">Rhythm volume: <b id="rVolV">80%</b></label><input id="rVol" type="range" min="0" max="1.5" step="0.01" value="0.8"></div>
@@ -196,7 +215,8 @@ async function ensureAudio(){
   if(!ctx){ ctx=(window.MTS&&MTS.ctx)||new (window.AudioContext||window.webkitAudioContext)();
     comp=ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
     cBus=ctx.createGain(); cBus.gain.value=+$("cVol").value; cBus.connect(comp);
-    rBus=ctx.createGain(); rBus.gain.value=+$("rVol").value; rBus.connect(comp); }
+    rBus=ctx.createGain(); rBus.gain.value=+$("rVol").value; rBus.connect(comp);
+    bBus=ctx.createGain(); bBus.gain.value=+$("bVol").value; bBus.connect(comp); }
   if(ctx.state!=="running") await ctx.resume();
 }
 function env(g,at,pk,dec){ g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(pk,at+0.002); g.gain.exponentialRampToValueAtTime(0.0001,at+dec); }
@@ -222,6 +242,60 @@ function pulseSound(at,bar){ tone(at,"sine",bar?1000:800,bar?0.18:0.1,0.03,cBus)
 $("cVol").addEventListener("input",()=>{ $("cVolV").textContent=Math.round($("cVol").value*100)+"%"; if(cBus) cBus.gain.setTargetAtTime(+$("cVol").value,ctx.currentTime,.02); });
 $("rVol").addEventListener("input",()=>{ $("rVolV").textContent=Math.round($("rVol").value*100)+"%"; if(rBus) rBus.gain.setTargetAtTime(+$("rVol").value,ctx.currentTime,.02); });
 
+const TUNES={
+  autumn:{name:"Autumn Leaves",key:10,ch:"Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Am7b5 D7 Gm6 Gm6 Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm6 Gm6 Am7b5 D7 Gm6 Gm6"},
+  allofme:{name:"All of Me",key:0,ch:"Cmaj7 Cmaj7 E7 E7 A7 A7 Dm7 Dm7 E7 E7 Am7 Am7 D7 D7 Dm7 G7 Cmaj7 Cmaj7 E7 E7 A7 A7 Dm7 Dm7 Fmaj7 Fm6 Em7 A7 Dm7 G7 C6 G7"},
+  flyme:{name:"Fly Me to the Moon",key:0,ch:"Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 A7 Dm7 G7 Cmaj7 Am7 Dm7 G7 Cmaj7 E7 Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 A7 Dm7 G7 Em7 A7 Dm7 G7 Cmaj7 E7"},
+  atrain:{name:"Take the A Train",key:0,ch:"Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7 Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7 Fmaj7 Fmaj7 Fmaj7 Fmaj7 D7 D7 Dm7 G7 Cmaj7 Cmaj7 D7#11 D7#11 Dm7 G7 Cmaj7 Cmaj7"},
+  bluebossa:{name:"Blue Bossa",key:3,ch:"Cm7 Cm7 Fm7 Fm7 Dm7b5 G7 Cm7 Cm7 Ebm7 Ab7 Dbmaj7 Dbmaj7 Dm7b5 G7 Cm7 G7"},
+  summertime:{name:"Summertime",key:5,ch:"Dm6 A7 Dm6 Dm6 Gm7 Gm7 A7 A7 Dm6 A7 Dm6 Dm6 Fmaj7 A7 Dm6 A7"},
+  solar:{name:"Solar",key:3,ch:"CmMaj7 CmMaj7 Gm7 C7 Fmaj7 Fmaj7 Fm7 Bb7 Ebmaj7 Ab7 Dbmaj7 G7"},
+  fblues:{name:"Jazz Blues in F",key:5,ch:"F7 Bb7 F7 F7 Bb7 Bb7 F7 D7 Gm7 C7 F7 C7"},
+  anotheryou:{name:"There Will Never Be Another You",key:3,ch:"Ebmaj7 Ebmaj7 Dm7b5 G7 Cm7 Cm7 Bbm7 Eb7 Abmaj7 Db7 Ebmaj7 Cm7 F7 F7 Fm7 Bb7 Ebmaj7 Ebmaj7 Dm7b5 G7 Cm7 Cm7 Bbm7 Eb7 Abmaj7 Db7 Ebmaj7 C7 Fm7 Bb7 Ebmaj7 Bb7"},
+  justfriends:{name:"Just Friends",key:7,ch:"Cmaj7 Cmaj7 Cm7 F7 Gmaj7 Gmaj7 Bbm7 Eb7 Am7 D7 Bm7 E7 A7 A7 Am7 D7 Cmaj7 Cmaj7 Cm7 F7 Gmaj7 Gmaj7 Bbm7 Eb7 Am7 D7 Bm7 E7 Am7 D7 Gmaj7 D7"},
+  wineroses:{name:"Days of Wine and Roses",key:5,ch:"Fmaj7 Eb7 Am7 D7 Gm7 Gm7 Bbm7 Eb7 Am7 D7 Gm7 C7 Am7 D7 Gm7 C7 Fmaj7 Eb7 Am7 D7 Gm7 Gm7 Bbm7 Eb7 Fmaj7 Bbm7 Am7 D7 Gm7 C7 Fmaj7 C7"},
+  sgb:{name:"Sweet Georgia Brown",key:5,ch:"D7 D7 G7 G7 C7 C7 F6 F6 D7 D7 G7 G7 Dm7 A7 Dm7 A7 D7 D7 G7 G7 C7 C7 F6 F6 Dm7 A7 Dm7 A7 F6 D7 G7 C7"},
+  tuneup:{name:"Tune Up",key:2,ch:"Em7 A7 Dmaj7 Dmaj7 Dm7 G7 Cmaj7 Cmaj7 Cm7 F7 Bbmaj7 Bbmaj7 Em7 F7 Dmaj7 A7"},
+  ladybird:{name:"Lady Bird",key:0,ch:"Cmaj7 Cmaj7 Fm7 Bb7 Cmaj7 Cmaj7 Bbm7 Eb7 Abmaj7 Abmaj7 Am7 D7 Dm7 G7 Cmaj7 G7"},
+  maiden:{name:"Maiden Voyage",key:7,ch:"D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4 D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4 Eb7sus4 Eb7sus4 Eb7sus4 Eb7sus4 Dbm7 Dbm7 Dbm7 Dbm7 D7sus4 D7sus4 D7sus4 D7sus4 F7sus4 F7sus4 F7sus4 F7sus4"},
+  sowhat:{name:"So What",key:0,ch:"Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Ebm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7 Dm7"},
+  cantaloupe:{name:"Cantaloupe Island",key:8,ch:"Fm7 Fm7 Fm7 Fm7 Db7 Db7 Db7 Db7 Dm7 Dm7 Dm7 Dm7 Fm7 Fm7 Fm7 Fm7"},
+  watermelon:{name:"Watermelon Man",key:5,ch:"F7 F7 F7 F7 Bb7 Bb7 F7 F7 C7 Bb7 C7 Bb7 F7 F7 F7 F7"},
+  bbblues:{name:"Blues in B♭",key:10,ch:"Bb7 Eb7 Bb7 Bb7 Eb7 Eb7 Bb7 G7 Cm7 F7 Bb7 F7"},
+  minblues:{name:"Minor Blues in C",key:3,ch:"Cm7 Cm7 Cm7 Cm7 Fm7 Fm7 Cm7 Cm7 Ab7 G7 Cm7 G7"}
+};
+for(const t of Object.values(TUNES)) t.chords=t.ch.split(" ");
+const QUAL={ // comping tones above the root (rootless-style, with 9ths where they suit)
+  "maj7":[4,7,11,14], "6":[4,7,9,14], "":[4,7,9,14], "m7":[3,7,10,14], "m6":[3,7,9,14], "mMaj7":[3,7,11,14],
+  "7":[4,7,10,14], "7sus4":[5,7,10,14], "7#11":[4,10,14,18], "m7b5":[3,6,10,12], "dim7":[3,6,9,12] };
+function parseChord(sym){ const m=sym.match(/^([A-G])([b#]?)(.*)$/); const pc=({C:0,D:2,E:4,F:5,G:7,A:9,B:11})[m[1]]+(m[2]==="b"?-1:m[2]==="#"?1:0);
+  return {pc:(pc+12)%12, q:QUAL[m[3]]?m[3]:"7"}; }
+const pretty=sym=>sym.replace(/^([A-G])b/,"$1♭").replace(/^([A-G])#/,"$1♯").replace("mMaj7","m(maj7)").replace("b5","♭5").replace("#11","♯11").replace("7sus4","7sus");
+function tPC(pc){ return ((pc+(+$("keyShift").value))%12+12)%12; }
+let randKey=null, prevVoicing=null, lastBass=null, formBar=0, bBus=null, chordVis=[], tuneKey=null;
+function pickRandom(){ const ks=Object.keys(TUNES).filter(k=>k!==randKey); randKey=ks[Math.floor(Math.random()*ks.length)]; }
+function backTune(){ const v=$("tuneSel").value; if(!v) return null; if(v==="random"){ if(!randKey) pickRandom(); return TUNES[randKey]; } return TUNES[v]; }
+function voicing(sym){ const {pc,q}=parseChord(sym), pcs=QUAL[q].map(i=>(tPC(pc)+i)%12); let best=null, bs=1e9;
+  for(let base=50;base<=62;base++){ const ns=pcs.map(c=>{ let n=base; while(n%12!==c) n++; return n; }).sort((a,b)=>a-b);
+    if(ns[ns.length-1]-ns[0]>14) continue;
+    const sc=prevVoicing?ns.reduce((t,n,i)=>t+Math.abs(n-(prevVoicing[i]??n)),0):Math.abs(ns.reduce((a,b)=>a+b,0)/ns.length-60);
+    if(sc<bs){ bs=sc; best=ns; } }
+  prevVoicing=best; return best; }
+function bassNote(pc){ let n=31+((tPC(pc)-31)%12+12)%12; if(lastBass!=null){ while(n-lastBass>6) n-=12; while(lastBass-n>6) n+=12; } if(n<31) n+=12; if(n>48) n-=12; return n; }
+function pno(m,at,dur,vel){ if(window.MTS && MTS.ctx===ctx && MTS.piano(m,at,dur,vel,bBus)) return;
+  const o=ctx.createOscillator(), g=ctx.createGain(); o.type="triangle"; o.frequency.value=440*Math.pow(2,(m-69)/12); g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(0.22*vel,at+0.01); g.gain.exponentialRampToValueAtTime(0.0001,at+Math.min(1.4,dur+0.2)); o.connect(g); g.connect(bBus); o.start(at); o.stop(at+Math.min(1.5,dur+0.3)); }
+// one 4/4 bar, bossa style: bass root on 1 and the fifth on 3 with a pickup into the next chord; piano on 1 and the "and" of 2
+function backingBar(at,b,sym,nsym){
+  const {pc}=parseChord(sym), r=bassNote(pc); lastBass=r; const nr=bassNote(parseChord(nsym).pc), fifth=r+7>50?r-5:r+7;
+  pno(r,at,1.4*b,0.8); pno(fifth,at+2*b,1.4*b,0.7); if(Math.random()<0.5) pno(nr+(Math.random()<0.5?1:-1),at+3.5*b,0.45*b,0.55);
+  const v=voicing(sym), vel=0.4+Math.random()*0.08;
+  v.forEach((m,i)=>pno(m,at+i*0.008,0.9*b,vel)); v.forEach((m,i)=>pno(m,at+2.5*b+i*0.008,1.2*b,vel*0.85)); }
+function backHint(){ const t=backTune(); $("chordBox").hidden=!t; $("barBox").hidden=!t; if(!t){ $("chordOut").textContent="–"; return; }
+  $("backHint").textContent=`${t.name}: ${t.chords.length} bars, one chord per bar. Piano and bass in a bossa-style pattern that sits with the clave; the form starts with the rhythm and loops. Turn the rhythm volume down for just clave and backing.`; }
+$("tuneSel").addEventListener("change",()=>{ if($("tuneSel").value==="random") pickRandom(); formBar=0; prevVoicing=null; lastBass=null; backHint(); });
+$("keyShift").addEventListener("change",()=>{ prevVoicing=null; lastBass=null; });
+$("bVol").addEventListener("input",()=>{ $("bVolV").textContent=Math.round($("bVol").value*100)+"%"; if(bBus) bBus.gain.setTargetAtTime(+$("bVol").value,ctx.currentTime,.02); });
+
 // ---------- scheduling: one loop at a time, read fresh each loop so changes land on the next loop ----------
 let playing=false, timer=0, raf=0, loopT=0, loopN=0, sinceNew=0, ev=[], ei=0, cur=null, loops=[];
 function beatDur(){ return 60/+$("bpm").value; }
@@ -233,6 +307,10 @@ function buildLoop(t0){
   const e=[]; clave.forEach(t=>e.push({t:t0+t*b,k:"c"}));
   const wh=first?[]:windowHits(loopN);
   wh.forEach(h=>e.push({t:t0+h.t*b,k:"r",acc:h.acc||h.cyc,beat:Math.round(h.t*4),p:$("pitched").checked?h.p:null}));
+  const tune=first?null:backTune();
+  if(tune) for(let j=0;j<2;j++){ const L=tune.chords.length, i=formBar%L, sym=tune.chords[i], nsym=tune.chords[(i+1)%L];
+    backingBar(t0+4*j*b,b,sym,nsym); chordVis.push({t:t0+4*j*b,sym,bar:i+1,of:L,name:tune.name});
+    formBar++; if(formBar%L===0 && $("tuneSel").value==="random"){ pickRandom(); prevVoicing=null; backHint(); } }
   if($("pulse").checked) for(let i=0;i<beats;i++) e.push({t:t0+i*b,k:"p",bar:i%4===0});
   e.sort((x,y)=>x.t-y.t); loops.push({t0,t1:t0+beats*b,beats,alone:first,n:loopN,wh}); loops=loops.filter(l=>l.t1>ctx.currentTime-1);
   ev=e; ei=0; loopT=t0+beats*b; loopN++;
@@ -252,6 +330,8 @@ function frame(){
     ["laneC","laneR"].forEach(id=>{ const el=$(id), h=el.querySelector(".head"); h.style.display="block"; h.style.left=(ph*100)+"%";
       el.querySelectorAll(".hit").forEach(d=>{ const t=+d.dataset.t; d.classList.toggle("on",beatsIn>=t&&beatsIn<t+0.18&&!(id==="laneR"&&l.alone)); }); });
     $("loopOut").textContent=l.alone?"clave alone":String(l.n+1);
+    while(chordVis.length>1 && chordVis[1].t<=now) chordVis.shift();
+    if(chordVis.length && chordVis[0].t<=now){ const c=chordVis[0]; $("chordOut").textContent=pretty(c.sym)+(+$("keyShift").value?"*":""); $("barOut").textContent=`${c.bar} of ${c.of}`; }
     if(l.n!==shownN){ shownN=l.n; lane($("laneR"),l.wh,8,true); } }
   raf=requestAnimationFrame(frame);
 }
@@ -277,14 +357,14 @@ function draw(){
 $("showBtn").onclick=()=>{ showR=!showR; draw(); };
 const cxTxt=v=>v<0.2?"very simple":v<0.45?"simple":v<0.7?"busier, more off-beats":v<0.85?"complex":"complex, with triplets";
 const dnTxt=v=>v<0.2?"very sparse":v<0.45?"sparse":v<0.65?"medium":v<0.85?"dense":"very dense";
-function labels(){ $("cxV").textContent=cxTxt(+$("cx").value); $("dnV").textContent=dnTxt(+$("dn").value); $("bpmV").textContent=$("bpm").value; $("bpmOut").textContent=$("bpm").value; }
+function labels(){ const bp=$("bpm"); bp.style.setProperty("--p",(100*(bp.value-bp.min)/(bp.max-bp.min))+"%"); $("cxV").textContent=cxTxt(+$("cx").value); $("dnV").textContent=dnTxt(+$("dn").value); $("bpmV").textContent=$("bpm").value; $("bpmOut").textContent=$("bpm").value; }
 ["cx","dn","bpm"].forEach(id=>$(id).addEventListener("input",labels));
 ["cx","dn"].forEach(id=>$(id).addEventListener("change",()=>{ makeRhythm(); sinceNew=0; }));
 ["clave","loop"].forEach(id=>$(id).addEventListener("change",()=>{ makeRhythm(); sinceNew=0; }));
 
 // ---------- transport ----------
 async function start(){ await ensureAudio(); if(window.MTS){ MTS.wantAwake=true; MTS.keepAwake&&MTS.keepAwake(true); }
-  playing=true; loopN=0; sinceNew=0; loops=[]; rStart=$("alone").checked?8:0; shownN=-1; $("play").textContent="Stop"; buildLoop(ctx.currentTime+0.15); scheduler(); frame(); }
+  playing=true; loopN=0; sinceNew=0; loops=[]; formBar=0; chordVis=[]; prevVoicing=null; lastBass=null; rStart=$("alone").checked?8:0; shownN=-1; $("play").textContent="Stop"; buildLoop(ctx.currentTime+0.15); scheduler(); frame(); }
 function stop(){ playing=false; clearTimeout(timer); cancelAnimationFrame(raf); $("play").textContent="Start"; $("loopOut").textContent="–";
   if(window.MTS){ MTS.wantAwake=false; MTS.keepAwake&&MTS.keepAwake(false); }
   document.querySelectorAll(".head").forEach(h=>h.style.display="none"); document.querySelectorAll(".hit.on").forEach(d=>d.classList.remove("on")); }
@@ -302,6 +382,10 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&playing&
 try{ const v=localStorage.getItem("clave-vlag"); if(v!=null) $("vlag").value=v; }catch(e){}
 const vlagUI=()=>{ $("vlagV").textContent=(+$("vlag").value>=0?"+":"")+$("vlag").value+" ms"; try{ localStorage.setItem("clave-vlag",$("vlag").value); }catch(e){} };
 $("vlag").addEventListener("input",vlagUI); vlagUI();
+// start from the defaults every time: browsers (Safari especially) bring back old slider and menu values on reload
+function applyDefaults(){ $("opts").reset(); setTimeout(backHint,0); try{ const v=localStorage.getItem("clave-vlag"); if(v!=null){ $("vlag").value=v; $("vlagV").textContent=(+v>=0?"+":"")+v+" ms"; } }catch(e){} ["cVol","rVol","bVol"].forEach(id=>$(id).dispatchEvent(new Event("input"))); labels(); }
+applyDefaults();
+window.addEventListener("pageshow",e=>{ if(e.persisted){ if(playing) stop(); applyDefaults(); makeRhythm(); } });
 labels(); makeRhythm();
 })();
 </script>
