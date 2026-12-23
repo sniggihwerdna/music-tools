@@ -73,15 +73,16 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Odd Meters</a>
   <header>
-    <h1>Odd Meter Loops <span class="ver">v1</span></h1>
+    <h1>Odd Meter Loops <span class="ver">v2</span></h1>
     <p class="sub">Your own loops, cut to any meter. A 4/4 loop in 5/4 gets one beat more before it comes round again; in 3/4, one beat less. Each box below is a beat (or eighth) of the new bar, and picks which beat of the loop plays there.</p>
   </header>
 
   <div class="row">
     <button id="play" class="primary" type="button">Start</button>
-    <button id="shuffle" type="button">Shuffle</button>
+    <button id="scr1" type="button">Scramble a little</button>
+    <button id="scr2" type="button">Scramble a lot</button>
     <button id="reset" type="button">Reset boxes</button>
-    <span class="hintk">Space starts and stops · S shuffles</span>
+    <span class="hintk">Space starts and stops · A scrambles a little · L a lot</span>
   </div>
 
   <section class="card">
@@ -117,7 +118,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <input id="loopFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.aif,.aiff,.caf" multiple hidden>
     </div>
     <div class="info" id="loopInfo"></div>
-    <p class="msg" id="loadMsg">Uses the same loop library as the Loop Interval Trainer. Loading loops here adds them there too.</p>
+    <p class="msg" id="loadMsg">Uses the same loop library as the Loop Interval Trainer. Loading loops here adds them there too. No loop to hand? <a href="../vocal-exercises/loop-maker.html">Make one from a song</a>.</p>
     <div class="grid">
       <div class="f"><label for="xf">Smoothing at each cut: <b id="xfV">6 ms</b></label><input id="xf" type="range" min="2" max="40" step="1" value="6"></div>
       <div class="f"><label for="vol">Loop volume: <b id="volV">0 dB</b></label><input id="vol" type="range" min="-30" max="10" step="1" value="0"></div>
@@ -250,7 +251,9 @@ async function prepare(rec){
   const raw=await decodeAudio(rec.data.slice(0)); if(!rec.auto){ rec.auto=autoPoints(raw,rec); try{ await dbPut(rec); }catch(e){} }
   const a=rec.auto||{start:rec.start,len:rec.len,bars:rec.bars,bpm:rec.bars*rec.meter*60/rec.len};
   const meter=rec.meter||4, beat=a.len/(a.bars*meter);
-  L={rec,raw,start:a.start,len:a.len,bars:a.bars,meter,beat,swing:findSwing(raw,a.start,beat,a.bars*meter),how:a.how};
+  // a loop whose guessed length runs past the end of the file would play silence there: use only the bars the file really has
+  const left=raw.duration-a.start, have=Math.max(1,Math.floor((left+0.15*beat)/(beat*meter))), bars=Math.min(a.bars,have);
+  L={rec,raw,start:a.start,len:bars*beat*meter,bars,meter,beat,swing:findSwing(raw,a.start,beat,bars*meter),how:a.how,cut:bars<a.bars?a.bars:0};
   return L;
 }
 // the "and" of each beat: the strongest hit between 35% and 80% of the way through, if the loop has clear ones; otherwise halfway
@@ -292,8 +295,13 @@ function buildSlots(keep){
 function fillNum(){ const sel=$("num"), was=+sel.value||5; sel.textContent=""; for(let n=2;n<=19;n++) sel.add(new Option(String(n),n,n===5)); sel.value=String(clamp(was,2,19)); }
 $("num").addEventListener("change",()=>buildSlots(false));
 $("den").addEventListener("change",()=>{ $("splitBox").hidden=$("den").value!=="8"; buildSlots(false); });
-$("shuffle").onclick=()=>shuffle();
-function shuffle(){ const S=unitsPerSrcBar(); map=map.map((u,k)=>k===0?0:Math.floor(Math.random()*S)); buildSlots(true); }
+// a little: one or two boxes (never the first) change to a neighbouring beat of the loop; a lot: every box but the first is random
+function scramble(lots){ const S=unitsPerSrcBar(), N=map.length;
+  if(lots){ map=map.map((u,k)=>k===0?0:Math.floor(Math.random()*S)); }
+  else if(N>1){ const n=N>4&&Math.random()<0.5?2:1, ks=[...Array(N-1).keys()].map(i=>i+1).sort(()=>Math.random()-0.5).slice(0,n);
+    ks.forEach(k=>{ const opts=[map[k]-1,map[k]+1,map[k]+2,map[k]-2].filter(u=>u>=0&&u<S&&u!==map[k]); map[k]=opts[Math.floor(Math.random()*Math.min(2,opts.length))]??map[k]; }); }
+  buildSlots(true); }
+$("scr1").onclick=()=>scramble(false); $("scr2").onclick=()=>scramble(true);
 $("reset").onclick=()=>buildSlots(false);
 
 // ---------- playback: each slot plays its slice of the loop, with short crossfades ----------
@@ -304,16 +312,17 @@ function unitSpan(srcBar,u){
   const b=bb+Math.floor(u/2), t0=L.start+b*L.beat, mid=t0+sp*L.beat;
   return u%2?[mid,t0+L.beat]:[t0,mid];
 }
-let playing=false, timer=0, raf=0, nextT=0, outBar=0, vis=[];
+function safeSpan(srcBar,u){ const sp=unitSpan(srcBar,u); return sp[1]>L.raw.duration-0.002&&srcBar>0?unitSpan(0,u):sp; }
+let playing=false, timer=0, raf=0, nextT=0, outBar=0, vis=[], sess=null, live=[];
 function schedBar(t){
   const srcBar=$("mode").value==="first"?0:outBar%L.bars, xf=+$("xf").value/1000; let at=t;
   if($("click1").checked) click(t);
-  map.forEach((u,k)=>{ const [a,b]=unitSpan(srcBar,u), dur=b-a;
-    const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=L.raw; s.connect(g); g.connect(out);
-    const st=Math.max(0,a-xf/2), lead=a-st, when=Math.max(ctx.currentTime,at-lead);
-    g.gain.setValueAtTime(0.0001,when); g.gain.linearRampToValueAtTime(1,when+xf); g.gain.setValueAtTime(1,at+dur-xf/2); g.gain.linearRampToValueAtTime(0.0001,at+dur+xf/2);
+  map.forEach((u,k)=>{ const [a,b]=safeSpan(srcBar,u), dur=b-a;
+    const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=L.raw; s.connect(g); g.connect(sess); live.push(s);
+    const st=Math.max(0,a-xf/2), lead=a-st, when=Math.max(ctx.currentTime,at-lead), x=Math.min(xf,dur/3);
+    g.gain.setValueAtTime(0.0001,when); g.gain.linearRampToValueAtTime(1,when+x); g.gain.setValueAtTime(1,Math.max(when+x,at+dur-x/2)); g.gain.linearRampToValueAtTime(0.0001,at+dur+x/2);
     s.start(when,st+(when-(at-lead)),dur+lead+xf); vis.push({t:at,k,bar:outBar,src:srcBar}); at+=dur; });
-  outBar++; return at;
+  outBar++; if(live.length>400) live=live.slice(-200); return at;
 }
 function scheduler(){ if(!playing) return; while(nextT<ctx.currentTime+LOOKAHEAD()) nextT=schedBar(nextT); timer=setTimeout(scheduler,25); }
 function frame(){ if(!playing) return; const now=ctx.currentTime; let c=null; while(vis.length&&vis[0].t<=now) c=vis.shift();
@@ -323,15 +332,15 @@ function frame(){ if(!playing) return; const now=ctx.currentTime; let c=null; wh
 async function start(){
   const rec=cur(); if(!rec){ $("loadMsg").innerHTML='<span class="warn">Choose a loop first, or load some.</span>'; return; }
   await ensureAudio(); if(!L||L.rec!==rec){ $("loopInfo").textContent="Reading the loop…"; await prepare(rec); showInfo(); buildSlots(true); }
-  playing=true; outBar=0; vis=[]; nextT=ctx.currentTime+0.12; $("play").textContent="Stop"; scheduler(); frame();
+  sess=ctx.createGain(); sess.connect(out); live=[]; playing=true; outBar=0; vis=[]; nextT=ctx.currentTime+0.12; $("play").textContent="Stop"; scheduler(); frame();
 }
 function stop(){ playing=false; clearTimeout(timer); cancelAnimationFrame(raf); $("play").textContent="Start";
-  if(out){ const old=out.gain.value; out.gain.setTargetAtTime(0,ctx.currentTime,0.01); setTimeout(()=>applyMix(),120); }
+  if(sess){ const s0=sess, t=ctx.currentTime; s0.gain.setTargetAtTime(0,t,0.008); live.forEach(x=>{ try{ x.stop(t+0.05); }catch(e){} }); live=[]; setTimeout(()=>{ try{ s0.disconnect(); }catch(e){} },150); sess=null; }
   document.querySelectorAll(".slot.on").forEach(d=>d.classList.remove("on")); $("barOut").textContent="–"; $("srcOut").textContent="–"; }
 $("play").onclick=()=>playing?stop():start();
 document.addEventListener("keydown",e=>{ if(["INPUT","SELECT"].includes(e.target.tagName)) return;
   if(e.code==="Space"){ e.preventDefault(); if(e.repeat) return; if(e.target.tagName==="BUTTON") e.target.blur(); playing?stop():start(); }
-  if(e.key==="s"||e.key==="S") shuffle(); });
+  if(e.key==="a"||e.key==="A") scramble(false); if(e.key==="l"||e.key==="L") scramble(true); });
 document.addEventListener("keyup",e=>{ if(e.code==="Space"&&e.target.tagName==="BUTTON") e.preventDefault(); });
 
 // ---------- loop library ----------
@@ -343,7 +352,7 @@ function fillLoopSel(keep){ const sel=$("loopSel"), was=keep??sel.value; sel.tex
   try{ const v=localStorage.getItem("oml-loop"); if(!keep && v && [...sel.options].some(o=>o.value===v)) sel.value=v; }catch(e){} }
 function showInfo(){ if(!L){ $("loopInfo").textContent=""; return; }
   const bpm=L.bars*L.meter*60/L.len; $("bpmOut").textContent=bpm.toFixed(1);
-  $("loopInfo").textContent=`${bpm.toFixed(1)} BPM · ${L.bars} bar${L.bars>1?"s":""} of ${L.meter}/4`+(L.swing>0.52?` · eighths swung (the "and" at ${Math.round(L.swing*100)}% of the beat)`:" · straight eighths");
+  $("loopInfo").textContent=`${bpm.toFixed(1)} BPM · ${L.bars} bar${L.bars>1?"s":""} of ${L.meter}/4`+(L.cut?` (the file holds ${L.bars}, not ${L.cut})`:"")+(L.swing>0.52?` · eighths swung (the "and" at ${Math.round(L.swing*100)}% of the beat)`:" · straight eighths");
   $("meterSub").textContent=`from a ${L.meter}/4 loop`; }
 $("loopSel").addEventListener("change",async()=>{ try{ localStorage.setItem("oml-loop",$("loopSel").value); }catch(e){}
   const rec=cur(); const was=playing; if(was) stop(); L=null; $("bpmOut").textContent="–";
