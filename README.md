@@ -28,6 +28,9 @@ Tap a link to open the tool. These are the links to share.
 - **Vocal Exercise Patterns:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/vocal-exercise-patterns.html
 - **Wide Interval Trainer:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/wide-interval-trainer.html
 - **Loop Interval Trainer:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/loop-interval-trainer.html
+- **Phrase Looper:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/phrase-looper.html
+- **Chord Improv:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/chord-improv.html
+- **Run Trainer:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/run-trainer.html
 - **Loop Maker:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/loop-maker.html
 - **Microtonal Ear Trainer:** https://sniggihwerdna.github.io/music-tools/vocal-exercises/microtonal-ear-trainer.html
 

@@ -110,7 +110,7 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
   <a href="./" style="display:inline-block;margin:0 0 10px;font:600 14px system-ui,-apple-system,sans-serif;color:#23675B;text-decoration:none">&lsaquo; Vocal Exercises</a>
 
   <header>
-    <h1>Loop Interval Trainer <span style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v9</span></h1>
+    <h1>Loop Interval Trainer <span style="font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px">v10</span></h1>
     <p class="sub">Wide-leap interval strings sung over your own drum loops. Each pattern fills 1, 2 or 3 bars of 4/4 so it sits on the groove, or crosses the bar line if you want it to. The tempo comes from the loop.</p>
   </header>
 
@@ -200,6 +200,11 @@ button.small{padding:9px 14px;min-height:40px;font-size:14px}
         <select id="minStep"><option value="1">Half step</option><option value="2">Whole step</option><option value="3">Minor 3rd</option><option value="4">Major 3rd</option><option value="5" selected>4th</option><option value="6">Tritone</option><option value="7">5th</option><option value="8">Minor 6th</option><option value="9">Major 6th</option></select></div>
       <div class="f"><label for="maxStep">Largest step</label>
         <select id="maxStep"><option value="7">5th</option><option value="9">Major 6th</option><option value="11">Major 7th</option><option value="12" selected>Octave</option><option value="14">9th</option><option value="16">10th</option><option value="19">12th</option><option value="24">Two octaves</option></select></div>
+      <div class="f"><label for="focus">Interval focus</label>
+        <select id="focus"><option value="" selected>None: any step in the range above</option><option value="3">Minor 3rds</option><option value="4">Major 3rds</option><option value="3,4">3rds (minor and major)</option><option value="1,2">Steps (half and whole)</option><option value="5">4ths</option><option value="7">5ths</option><option value="5,7">4ths and 5ths</option><option value="6">Tritones</option><option value="8,9">6ths</option><option value="10,11">7ths</option><option value="12">Octaves</option></select></div>
+      <div class="f"><label for="focusAmt">How much</label>
+        <select id="focusAmt"><option value="1">Only that interval</option><option value="0.75" selected>Mostly</option><option value="0.45">Some of the time</option></select></div>
+      <p class="hint" style="grid-column:1/-1;margin:0">With "Only", the notes follow the interval exactly, so they can step outside the scale (minor 3rds in a row make a diminished chord). "Mostly" and "Some" stay in the scale when they can.</p>
       <div class="f check"><input id="noRepeat" type="checkbox" checked><label for="noRepeat">Don't jump straight back to the note before</label></div>
     </div></details>
 
@@ -296,6 +301,13 @@ function makeNotes(){
     const prev=out[i-1], mn=Math.min(...out), mx=Math.max(...out);
     const span=m=>Math.max(mx,m)-Math.min(mn,m);
     let cands=pool.filter(m=>{ const d=Math.abs(m-prev); return d>=mi && d<=ma && span(m)<=MAX_SPAN; });
+    // interval focus: this step uses one of the chosen intervals (in the scale when possible; with "Only", exactly, scale or not)
+    const fv=$("focus").value, amt=+$("focusAmt").value;
+    if(fv && Math.random()<amt){ const ivs=fv.split(",").map(Number), chrom=[]; for(let m=lo;m<=hi;m++) chrom.push(m);
+      const fit=list=>list.filter(m=>ivs.includes(Math.abs(m-prev)) && span(m)<=MAX_SPAN);
+      let f=amt>=1?fit(chrom):fit(pool); if(!f.length && amt<1) f=fit(chrom);
+      if($("noRepeat").checked && i>1){ const fresh=f.filter(m=>m!==out[i-2]); if(fresh.length) f=fresh; }
+      if(f.length) cands=f; }
     if($("noRepeat").checked && i>1) { const fresh=cands.filter(m=>m!==out[i-2]); if(fresh.length) cands=fresh; } // avoid bouncing straight back
     if(!cands.length) cands=pool.filter(m=>Math.abs(m-prev)>=mi && span(m)<=MAX_SPAN);
     if(!cands.length) cands=pool.filter(m=>m!==prev);
@@ -761,7 +773,7 @@ function randomLoop(){ if(!$("loopRand").checked) return; const others=loops.fil
 try{ $("loopRand").checked=localStorage.getItem("lit-loopRand")==="1"; }catch(e){}
 $("loopRand").addEventListener("change",()=>{ try{ localStorage.setItem("lit-loopRand",$("loopRand").checked?"1":"0"); }catch(e){} });
 $("newNotes").addEventListener("click",()=>{ randomLoop(); makeNotes(); if(playing){ stop(); start(); } else { renderNotes(); idle(); } });
-["count","key","scale","low","high","noRepeat","minStep","maxStep"].forEach(id=>$(id).addEventListener("change",()=>{ makeNotes(); if(playing){stop();start();} else {renderNotes(); idle();} }));
+["count","key","scale","low","high","noRepeat","minStep","maxStep","focus","focusAmt"].forEach(id=>$(id).addEventListener("change",()=>{ makeNotes(); if(playing){stop();start();} else {renderNotes(); idle();} }));
 ["patLen","disp","varCount","lean","space","spaceBeats"].forEach(id=>$(id).addEventListener("change",()=>{ makeLengths(); if(playing){stop();start();} else {renderNotes(); idle();} }));
 ["reps","steps","interval","dir","wave","len","connect","ring","glide","click","accent","after","countOff","manualBpm"].forEach(id=>$(id).addEventListener("change",()=>{ if(playing){stop();start();} else idle(); }));
 // pattern lengths: 4, and 8 to 12 in half beats; lengths that are not whole bars cross the bar line
@@ -808,7 +820,7 @@ dbAll().then(all=>{ loops=all; fillLoopSel(); }).catch(()=>{ fillLoopSel(); $("l
     const feels=[...document.querySelectorAll(".feelc")].filter(c=>c.checked).map(c=>c.parentElement.textContent.trim());
     const nsp=+$("space").value, sp=nsp?`${nsp} × ${txt("spaceBeats")} space`:"no space";
     $("sum-pattern").textContent=[txt("patLen").replace(/ \(.*\)/,""), feels.length>2?`${feels.length} feels`:feels.join(" + "), sp, +$("disp").value?`displaced ${txt("disp")}`:""].filter(Boolean).join(" · ");
-    $("sum-notes").textContent=`${$("count").value} notes · ${txt("key")} ${txt("scale")} · ${txt("low")}–${txt("high")} · ${txt("minStep")} to ${txt("maxStep")}`;
+    $("sum-notes").textContent=`${$("count").value} notes · ${txt("key")} ${txt("scale")} · ${txt("low")}–${txt("high")} · ${txt("minStep")} to ${txt("maxStep")}`+($("focus").value?` · ${txt("focusAmt").toLowerCase().replace(" that interval","")} ${txt("focus").toLowerCase()}`:"");
     $("sum-climb").textContent=`${$("reps").value}× each · ${$("steps").value} moves by ${txt("interval")} · ${txt("dir").toLowerCase()}`;
     $("sum-sound").textContent=[txt("wave"), txt("connect").replace(/ \(.*\)|,.*$/,"")].join(" · ");
     const lb=$("loopBars"); $("sum-loop").textContent=document.querySelector(".loopOnly:not([hidden])")&&lb?`${lb.value} bar${lb.value>1?"s":""} · ${txt("loopMeter")} · vol ${$("lvolV").textContent}`:"";

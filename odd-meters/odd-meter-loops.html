@@ -73,7 +73,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="wrap">
   <a href="./" style="display:inline-block;margin:0 0 -6px;font:600 14px system-ui,-apple-system,sans-serif;color:var(--accent);text-decoration:none">&lsaquo; Odd Meters</a>
   <header>
-    <h1>Odd Meter Loops <span class="ver">v2</span></h1>
+    <h1>Odd Meter Loops <span class="ver">v3</span></h1>
     <p class="sub">Your own loops, cut to any meter. A 4/4 loop in 5/4 gets one beat more before it comes round again; in 3/4, one beat less. Each box below is a beat (or eighth) of the new bar, and picks which beat of the loop plays there.</p>
   </header>
 
@@ -103,8 +103,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <div class="grid">
       <div class="f"><label for="num">Beats in the bar</label><select id="num"></select></div>
       <div class="f"><label for="den">Beat unit</label><select id="den"><option value="4" selected>4 (quarter notes)</option><option value="8">8 (eighth notes)</option></select></div>
-      <div class="f"><label for="mode">Loops longer than a bar</label>
-        <select id="mode"><option value="each" selected>Bar by bar: each new bar takes the next bar of the loop</option><option value="first">Bar 1 only</option></select></div>
+      <div class="f"><label for="mode">Which bar of the loop</label>
+        <select id="mode"><option value="0" selected>Bar 1, every time</option><option value="each">All the loop's bars in turn</option></select></div>
       <div class="f" id="splitBox" hidden><label for="split">Where each eighth splits</label>
         <select id="split"><option value="auto" selected>Auto (found from the loop)</option><option value="0.5">Straight (halfway)</option><option value="0.6">Light swing</option><option value="0.66">Swung</option></select></div>
     </div>
@@ -315,7 +315,8 @@ function unitSpan(srcBar,u){
 function safeSpan(srcBar,u){ const sp=unitSpan(srcBar,u); return sp[1]>L.raw.duration-0.002&&srcBar>0?unitSpan(0,u):sp; }
 let playing=false, timer=0, raf=0, nextT=0, outBar=0, vis=[], sess=null, live=[];
 function schedBar(t){
-  const srcBar=$("mode").value==="first"?0:outBar%L.bars, xf=+$("xf").value/1000; let at=t;
+  // by default every new bar is cut from the same bar of the loop, so it repeats exactly; "in turn" walks through the loop's bars
+  const mv=$("mode").value, srcBar=mv==="each"?outBar%L.bars:Math.min(+mv,L.bars-1), xf=+$("xf").value/1000; let at=t;
   if($("click1").checked) click(t);
   map.forEach((u,k)=>{ const [a,b]=safeSpan(srcBar,u), dur=b-a;
     const s=ctx.createBufferSource(), g=ctx.createGain(); s.buffer=L.raw; s.connect(g); g.connect(sess); live.push(s);
@@ -350,7 +351,11 @@ function fillLoopSel(keep){ const sel=$("loopSel"), was=keep??sel.value; sel.tex
   loops.slice().sort((a,b)=>a.title.localeCompare(b.title)).forEach(l=>sel.add(new Option(l.title,l.id)));
   if([...sel.options].some(o=>o.value===was)) sel.value=was;
   try{ const v=localStorage.getItem("oml-loop"); if(!keep && v && [...sel.options].some(o=>o.value===v)) sel.value=v; }catch(e){} }
-function showInfo(){ if(!L){ $("loopInfo").textContent=""; return; }
+function fillMode(){ const sel=$("mode"), was=sel.value; sel.textContent=""; const n=L?L.bars:1;
+  for(let i=0;i<n;i++) sel.add(new Option(`Bar ${i+1}, every time`,String(i)));
+  if(n>1) sel.add(new Option("All the loop's bars in turn","each"));
+  sel.value=[...sel.options].some(o=>o.value===was)?was:"0"; }
+function showInfo(){ fillMode(); if(!L){ $("loopInfo").textContent=""; return; }
   const bpm=L.bars*L.meter*60/L.len; $("bpmOut").textContent=bpm.toFixed(1);
   $("loopInfo").textContent=`${bpm.toFixed(1)} BPM · ${L.bars} bar${L.bars>1?"s":""} of ${L.meter}/4`+(L.cut?` (the file holds ${L.bars}, not ${L.cut})`:"")+(L.swing>0.52?` · eighths swung (the "and" at ${Math.round(L.swing*100)}% of the beat)`:" · straight eighths");
   $("meterSub").textContent=`from a ${L.meter}/4 loop`; }
